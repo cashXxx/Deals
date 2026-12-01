@@ -71,12 +71,27 @@
   #done:disabled { opacity: .5; }
   .tg footer { display: none; }   /* inside Telegram the native bottom button is used */
   .error { margin: 40px 20px; text-align: center; color: var(--hint); }
+  /* 🛍 Check deals */
+  .bar { display: flex; gap: 6px; overflow-x: auto; padding: 8px 0 0; scrollbar-width: none; }
+  .bar::-webkit-scrollbar { display: none; }
+  .f { flex: 0 0 auto; padding: 6px 12px; border-radius: 999px; border: 0; background: var(--card); color: var(--text);
+    font: 600 13px/1.2 inherit; font-family: inherit; cursor: pointer; box-shadow: 0 1px 2px rgba(0,0,0,.06); }
+  .f.on { background: var(--accent); color: var(--accent-text); }
+  .f small { opacity: .7; font-weight: 500; }
+  .tools { display: flex; gap: 8px; padding-top: 8px; }
+  .tools input, .tools select { flex: 1; min-width: 0; height: 34px; padding: 0 10px; border-radius: 10px; border: 0;
+    background: var(--card); color: var(--text); font: 14px inherit; font-family: inherit; }
+  .tools select { flex: 0 0 auto; }
+  .more { margin: 6px auto 0; padding: 10px 18px; border: 0; border-radius: 10px; background: var(--card);
+    color: var(--accent); font: 600 14px inherit; font-family: inherit; cursor: pointer; }
+  .picked { box-shadow: 0 0 0 2px var(--good); }
 </style>
 </head>
 <body>
 <header>
-  <h1>Review deals</h1>
+  <h1 id="h1">Review deals</h1>
   <div class="sub" id="sub"></div>
+  <div id="filters"></div>
 </header>
 <main id="list"></main>
 <footer><button id="done">Keep all</button></footer>
@@ -103,8 +118,9 @@ function load() {
   return {id, ...JSON.parse(pako.inflateRaw(bytes, {to: "string"}))};
 }
 
+const BROWSE = new URLSearchParams(location.search).get("mode") === "browse";
 let data, n = 0, removed = new Set(), added = [];   // added: spare positions, in the order tapped
-try { data = load(); n = data.n ?? data.d.length; } catch (e) {
+if (!BROWSE) try { data = load(); n = data.n ?? data.d.length; } catch (e) {
   document.getElementById("list").innerHTML = `<div class="error">Couldn't read the deals (${esc(e.message)}).<br>Tap 👀 Review deals again in the chat.</div>`;
 }
 
@@ -177,7 +193,7 @@ function finish() {
   else location.href = link;
 }
 
-if (data) {
+if (data && !BROWSE) {
   render();
   document.getElementById("list").addEventListener("click", e => {
     const card = e.target.closest(".deal");
@@ -196,6 +212,144 @@ if (data) {
   document.getElementById("done").addEventListener("click", finish);
   if (inTelegram) tg.MainButton.onClick(finish);
 }
+
+// ---------------------------------------------------------------- 🛍 Check deals
+// Every top deal the bot has (deals.json, uploaded by the bot after each scan). Filter by store,
+// type, search; tap + to pick; "Make list" sends the picked keys back (tg.sendData).
+const STORES = ["Myntra", "Ajio", "Tata CLiQ", "Nykaa", "Nykaa Fashion"];
+const TYPES = [["All", null], ["Women", g => g === "Women"], ["Men", g => g === "Men"],
+               ["Kids & unisex", g => g === "Kids" || g === "Unisex"], ["Tech", g => g === "Tech"],
+               ["Beauty", g => g === "Beauty"]];
+const SORTS = {score: (a, b) => (b.s ?? 0) - (a.s ?? 0) || b.o - a.o, off: (a, b) => b.o - a.o,
+               low: (a, b) => a.p - b.p, rated: (a, b) => b.rc - a.rc};
+const MAX_PICKS = 30, PAGE = 40;
+const view = {store: "All", type: "All", sort: "score", q: "", shown: PAGE};
+let all = [], picked = [];
+
+function browseCard(d) {
+  const on = picked.includes(d.k);
+  return `
+    <article class="deal${on ? " picked" : ""}" data-k="${esc(d.k)}">
+      ${on ? `<span class="num" style="background:var(--good)">${picked.indexOf(d.k) + 1}</span>` : ""}
+      <div class="photo open" data-u="${esc(d.u)}">${d.i ? `<img src="${esc(d.i)}" loading="lazy" alt="">` : ""}</div>
+      <div class="body">
+        <div class="brand">${esc(d.b)}</div>
+        <div class="title open" data-u="${esc(d.u)}">${esc(d.t)}</div>
+        <div class="price"><span class="sp">₹${inr(d.p)}</span>
+          ${d.m > d.p ? `<span class="mrp">₹${inr(d.m)}</span><span class="off">${d.o}% OFF</span>` : ""}</div>
+        <div class="meta">
+          ${d.s != null ? `<span class="chip score">Score ${d.s}</span>` : ""}
+          ${d.h ? `<span class="chip hot">🔥 Trending</span>` : ""}
+          ${d.r && d.rc >= 5 ? `<span class="chip">${d.r}★ · ${inr(d.rc)}</span>` : ""}
+          <span class="chip">${esc(d.st)}</span><span class="chip">${esc(d.c)}</span>
+        </div>
+      </div>
+      <button class="x" style="${on ? "background:var(--good);color:#fff;font-size:13px;width:auto;padding:0 12px;border-radius:17px"
+        : "background:rgba(15,157,88,.14);color:var(--good);font-size:22px"}">${on ? "✓" : "+"}</button>
+    </article>`;
+}
+
+function matches(d, store, type) {
+  const t = TYPES.find(x => x[0] === type)[1];
+  const q = view.q.trim().toLowerCase();
+  return (store === "All" || d.st === store) && (!t || t(d.g))
+    && (!q || `${d.b} ${d.t} ${d.c}`.toLowerCase().includes(q));
+}
+
+function renderFilters() {
+  const count = st => all.filter(d => matches(d, st, view.type)).length;
+  const typeCount = ty => all.filter(d => matches(d, view.store, ty)).length;
+  document.getElementById("filters").innerHTML = `
+    <div class="bar">${["All", ...STORES].map(st => `<button class="f${view.store === st ? " on" : ""}" data-store="${esc(st)}">${esc(st)} <small>${count(st)}</small></button>`).join("")}</div>
+    <div class="bar">${TYPES.map(([ty]) => typeCount(ty) || ty === "All" ? `<button class="f${view.type === ty ? " on" : ""}" data-type="${esc(ty)}">${esc(ty)} <small>${typeCount(ty)}</small></button>` : "").join("")}</div>
+    <div class="tools"><input id="q" type="search" placeholder="Search brand or product" value="${esc(view.q)}">
+      <select id="sort"><option value="score">Best score</option><option value="off">Biggest discount</option>
+        <option value="low">Lowest price</option><option value="rated">Most rated</option></select></div>`;
+  document.getElementById("sort").value = view.sort;
+}
+
+function renderBrowse() {
+  const list = all.filter(d => matches(d, view.store, view.type)).sort(SORTS[view.sort]);
+  document.getElementById("list").innerHTML = list.length
+    ? list.slice(0, view.shown).map(browseCard).join("")
+      + (list.length > view.shown ? `<button class="more" id="more">Show more (${list.length - view.shown} left)</button>` : "")
+    : `<div class="error">No deals here right now.</div>`;
+  document.getElementById("sub").textContent = picked.length
+    ? `${picked.length} picked · tap ✓ to unpick · up to ${MAX_PICKS}`
+    : `${list.length} deals · tap + to pick, then Make list`;
+  const label = picked.length ? `Make list · ${picked.length} deal${picked.length > 1 ? "s" : ""}` : "Pick deals with +";
+  const btn = document.getElementById("done");
+  btn.textContent = label; btn.disabled = !picked.length;
+  if (inTelegram) {
+    tg.MainButton.setText(label);
+    picked.length ? tg.MainButton.enable() : tg.MainButton.disable();
+    tg.MainButton.show();
+  }
+}
+
+let sent = false;
+function sendPicks() {
+  if (!picked.length || sent) return;
+  if (!(inTelegram && tg.sendData)) { alert("Open this from the 🛍 Check deals button in the bot."); return; }
+  sent = true;
+  tg.HapticFeedback && tg.HapticFeedback.notificationOccurred("success");
+  tg.sendData(JSON.stringify({k: picked}));          // closes the mini app; the bot gets the keys
+}
+
+async function browse() {
+  document.getElementById("h1").textContent = "Check deals";
+  document.title = "Check deals";
+  document.getElementById("sub").textContent = "Loading deals…";
+  try {
+    const base = location.pathname.replace(/[^/]*$/, "");
+    const r = await fetch(`${base}deals.json?t=${Date.now()}`, {cache: "no-store"});
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    const j = await r.json();
+    all = j.d || [];
+    const mins = Math.round((Date.now() / 1000 - j.at) / 60);
+    document.getElementById("h1").textContent = `Check deals`;
+    document.title = `Check deals · ${all.length}`;
+    if (j.at) document.getElementById("h1").insertAdjacentHTML("beforeend",
+      ` <span style="font-size:13px;font-weight:500;color:var(--hint)">· updated ${mins < 60 ? mins + " min" : Math.round(mins / 60) + " h"} ago</span>`);
+  } catch (e) {
+    document.getElementById("list").innerHTML = `<div class="error">Couldn't load the deals (${esc(e.message)}).<br>Try again in a minute.</div>`;
+    document.getElementById("sub").textContent = "";
+    return;
+  }
+  renderFilters(); renderBrowse();
+  document.getElementById("filters").addEventListener("click", e => {
+    const f = e.target.closest(".f");
+    if (!f) return;
+    if (f.dataset.store) view.store = f.dataset.store; else view.type = f.dataset.type;
+    view.shown = PAGE;
+    renderFilters(); renderBrowse(); window.scrollTo(0, 0);
+  });
+  document.getElementById("filters").addEventListener("input", e => {
+    if (e.target.id === "q") { view.q = e.target.value; view.shown = PAGE; renderBrowse(); }
+  });
+  document.getElementById("filters").addEventListener("change", e => {
+    if (e.target.id === "sort") { view.sort = e.target.value; view.shown = PAGE; renderBrowse(); }
+  });
+  document.getElementById("list").addEventListener("click", e => {
+    if (e.target.id === "more") { view.shown += PAGE; renderBrowse(); return; }
+    const card = e.target.closest(".deal");
+    if (!card) return;
+    if (e.target.closest(".x")) {
+      const k = card.dataset.k;
+      if (picked.includes(k)) picked.splice(picked.indexOf(k), 1);
+      else if (picked.length < MAX_PICKS) picked.push(k);
+      else { tg && tg.showAlert ? tg.showAlert(`Up to ${MAX_PICKS} deals per list.`) : alert(`Up to ${MAX_PICKS} deals per list.`); return; }
+      inTelegram && tg.HapticFeedback && tg.HapticFeedback.selectionChanged();
+      renderBrowse();
+    } else if (e.target.closest(".open")) {
+      const u = e.target.closest(".open").dataset.u;
+      inTelegram ? tg.openLink(u) : window.open(u, "_blank");
+    }
+  });
+  document.getElementById("done").addEventListener("click", sendPicks);
+  if (inTelegram) tg.MainButton.onClick(sendPicks);
+}
+if (BROWSE) browse();
 </script>
 </body>
 </html>
