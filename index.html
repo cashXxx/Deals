@@ -56,6 +56,14 @@
   .removed-tag { display: none; color: var(--bad); font-weight: 700; font-size: 12px; margin-top: 6px; }
   .deal.removed .removed-tag { display: block; }
   .open { cursor: pointer; }
+  h2 { margin: 14px 4px 0; font-size: 16px; font-weight: 700; }
+  .h2sub { margin: 2px 4px 0; color: var(--hint); font-size: 13px; }
+  .spare .x { background: rgba(15,157,88,.14); color: var(--good); font-size: 22px; }
+  .spare .num { background: var(--good); }
+  .spare.added { box-shadow: 0 0 0 2px var(--good); }
+  .spare.added .x { background: var(--good); color: #fff; font-size: 13px; width: auto; padding: 0 12px; border-radius: 17px; }
+  .added-tag { display: none; color: var(--good); font-weight: 700; font-size: 12px; margin-top: 6px; }
+  .spare.added .added-tag { display: block; }
   footer { position: fixed; left: 0; right: 0; bottom: 0; padding: 10px 12px calc(10px + env(safe-area-inset-bottom));
     background: linear-gradient(transparent, var(--bg) 30%); }
   #done { width: 100%; height: 50px; border: 0; border-radius: 12px; background: var(--accent);
@@ -68,7 +76,7 @@
 <body>
 <header>
   <h1>Review deals</h1>
-  <div class="sub" id="sub">Tap ✕ on any deal you don't want · tap a photo to open it</div>
+  <div class="sub" id="sub"></div>
 </header>
 <main id="list"></main>
 <footer><button id="done">Keep all</button></footer>
@@ -82,7 +90,8 @@ const inr = n => Math.round(n).toLocaleString("en-IN");
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
 
 // Link format: ?d=<list id>.<base64url of raw-deflated JSON>   (Telegram uses the # part itself)
-//   JSON: {"bot": "<bot username>", "d": [{b, t, p, m, o, s, c, st, i, u, h}, ...]}
+//   JSON: {"bot": "<bot username>", "n": <deals in the list>, "d": [{b, t, p, m, o, s, c, st, i, u, h}, ...]}
+//   d[0..n-1] are the list, d[n..] spares that can be swapped in.
 function load() {
   const param = new URLSearchParams(location.search).get("d") || "";
   const dot = param.indexOf(".");
@@ -94,49 +103,75 @@ function load() {
   return {id, ...JSON.parse(pako.inflateRaw(bytes, {to: "string"}))};
 }
 
-let data, removed = new Set();
-try { data = load(); } catch (e) {
+let data, n = 0, removed = new Set(), added = [];   // added: spare positions, in the order tapped
+try { data = load(); n = data.n ?? data.d.length; } catch (e) {
   document.getElementById("list").innerHTML = `<div class="error">Couldn't read the deals (${esc(e.message)}).<br>Tap 👀 Review deals again in the chat.</div>`;
 }
 
-function render() {
-  const list = document.getElementById("list");
-  list.innerHTML = data.d.map((d, i) => `
-    <article class="deal${removed.has(i) ? " removed" : ""}" data-i="${i}">
-      <span class="num">${String(i + 1).padStart(2, "0")}</span>
+function card(d, i) {
+  const spare = i >= n, on = spare ? added.includes(i) : removed.has(i);
+  const btn = spare ? (on ? "Undo" : "+") : (on ? "Undo" : "✕");
+  return `
+    <article class="deal${spare ? " spare" : ""}${on ? (spare ? " added" : " removed") : ""}" data-i="${i}">
+      <span class="num">${spare ? "+" + (i - n + 1) : String(i + 1).padStart(2, "0")}</span>
       <div class="photo open" data-u="${esc(d.u)}">${d.i ? `<img src="${esc(d.i)}" loading="lazy" alt="">` : ""}</div>
       <div class="body">
         <div class="brand">${esc(d.b)}</div>
         <div class="title open" data-u="${esc(d.u)}">${esc(d.t)}</div>
         <div class="price"><span class="sp">₹${inr(d.p)}</span>
           ${d.m > d.p ? `<span class="mrp">₹${inr(d.m)}</span><span class="off">${d.o}% OFF</span>` : ""}</div>
-        <div class="removed-tag">Removed</div>
+        <div class="removed-tag">Removed</div><div class="added-tag">Added ✓</div>
         <div class="meta">
           ${d.s != null ? `<span class="chip score">Score ${d.s}</span>` : ""}
           ${d.h ? `<span class="chip hot">🔥 Trending</span>` : ""}
           <span class="chip">${esc(d.st)}</span><span class="chip">${esc(d.c)}</span>
         </div>
       </div>
-      <button class="x" aria-label="${removed.has(i) ? "Undo" : "Remove"}">${removed.has(i) ? "Undo" : "✕"}</button>
-    </article>`).join("");
-  const kept = data.d.length - removed.size;
-  document.getElementById("sub").textContent = removed.size
-    ? `${kept} kept · ${removed.size} removed · tap ✕ to remove, Undo to bring back`
+      <button class="x" aria-label="${spare ? (on ? "Undo" : "Add") : (on ? "Undo" : "Remove")}">${btn}</button>
+    </article>`;
+}
+
+// Final order: the list as it was, each removed deal's place taken by the next added spare; extra spares at the end.
+function finalOrder() {
+  const queue = [...added], out = [];
+  for (let i = 0; i < n; i++) {
+    if (!removed.has(i)) out.push(i);
+    else if (queue.length) out.push(queue.shift());
+  }
+  return out.concat(queue);
+}
+
+function render() {
+  const spares = data.d.slice(n);
+  document.getElementById("list").innerHTML = data.d.slice(0, n).map(card).join("")
+    + (spares.length ? `<h2>Swap in better picks</h2>
+       <div class="h2sub">Top-scored, well-rated deals · tap + to add (each fills a removed deal's place)</div>`
+       + spares.map((d, j) => card(d, n + j)).join("") : "");
+  const total = finalOrder().length;
+  const parts = [];
+  if (removed.size) parts.push(`${removed.size} removed`);
+  if (added.length) parts.push(`${added.length} added`);
+  document.getElementById("sub").textContent = parts.length
+    ? `${total} deals · ${parts.join(" · ")} · Undo brings back`
     : "Tap ✕ on any deal you don't want · tap a photo to open it";
-  const label = kept === data.d.length ? `Keep all ${kept} deals` : kept ? `Keep ${kept} deal${kept > 1 ? "s" : ""}` : "Remove all";
+  const label = !total ? "Remove all" : !removed.size && !added.length ? `Keep all ${total} deals`
+    : `Keep ${total} deal${total > 1 ? "s" : ""}`;
   const btn = document.getElementById("done");
-  btn.textContent = label; btn.disabled = kept === 0;
+  btn.textContent = label; btn.disabled = total === 0;
   if (inTelegram) {
     tg.MainButton.setText(label);
-    kept ? tg.MainButton.enable() : tg.MainButton.disable();
+    total ? tg.MainButton.enable() : tg.MainButton.disable();
     tg.MainButton.show();
   }
 }
 
+let finished = false;
 function finish() {
-  const keep = data.d.map((_, i) => i).filter(i => !removed.has(i));
-  if (!keep.length) return;
-  // Back to the bot as "/start r<list id>_<kept positions in base 36>", e.g. r1234_0135789
+  const keep = finalOrder();
+  if (!keep.length || finished) return;
+  finished = true;                                   // send the choice back only once
+  if (inTelegram) tg.MainButton.offClick(finish);
+  // Back to the bot as "/start r<list id>_<positions to keep, in order, base 36>", e.g. r1234_01a35789
   const link = `https://t.me/${data.bot}?start=r${data.id}_${keep.map(i => i.toString(36)).join("")}`;
   if (inTelegram) { tg.HapticFeedback && tg.HapticFeedback.notificationOccurred("success"); tg.openTelegramLink(link); tg.close(); }
   else location.href = link;
@@ -149,7 +184,8 @@ if (data) {
     if (!card) return;
     if (e.target.closest(".x")) {
       const i = +card.dataset.i;
-      removed.has(i) ? removed.delete(i) : removed.add(i);
+      if (i >= n) added.includes(i) ? added.splice(added.indexOf(i), 1) : added.push(i);
+      else removed.has(i) ? removed.delete(i) : removed.add(i);
       inTelegram && tg.HapticFeedback && tg.HapticFeedback.selectionChanged();
       render();
     } else if (e.target.closest(".open")) {
