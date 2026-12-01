@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<title>Review deals</title>
+<!-- Telegram mini app API (theme colours, Done button, closing) -->
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<!-- inflates the deals packed into the link -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pako/2.1.0/pako_inflate.min.js"></script>
+<style>
+  :root {
+    --bg: var(--tg-theme-secondary-bg-color, #f1f2f6);
+    --card: var(--tg-theme-bg-color, #ffffff);
+    --text: var(--tg-theme-text-color, #1c1c1e);
+    --hint: var(--tg-theme-hint-color, #8e8e93);
+    --accent: var(--tg-theme-button-color, #4f46e5);
+    --accent-text: var(--tg-theme-button-text-color, #ffffff);
+    --good: #0f9d58;
+    --bad: #e5484d;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; background: var(--bg); color: var(--text);
+    font: 15px/1.35 -apple-system, "SF Pro Text", "Segoe UI", Roboto, sans-serif; }
+  header { position: sticky; top: 0; z-index: 2; padding: 12px 16px 10px; background: var(--bg); }
+  h1 { margin: 0; font-size: 19px; font-weight: 700; }
+  .sub { margin-top: 2px; color: var(--hint); font-size: 13px; }
+  main { padding: 2px 12px 110px; display: flex; flex-direction: column; gap: 10px; }
+  .deal { position: relative; display: flex; gap: 12px; padding: 10px; background: var(--card);
+    border-radius: 14px; box-shadow: 0 1px 2px rgba(0,0,0,.06); transition: opacity .15s, transform .15s; }
+  .num { position: absolute; left: 6px; top: 6px; min-width: 22px; height: 22px; padding: 0 6px;
+    border-radius: 11px; background: rgba(0,0,0,.6); color: #fff; font-size: 12px; font-weight: 700;
+    display: flex; align-items: center; justify-content: center; }
+  .photo { flex: 0 0 104px; height: 138px; border-radius: 10px; overflow: hidden; background: #e9e9ee; }
+  .photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .body { flex: 1; min-width: 0; padding-right: 34px; display: flex; flex-direction: column; }
+  .brand { font-weight: 700; font-size: 15px; }
+  .title { margin-top: 2px; color: var(--hint); font-size: 13.5px;
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .price { margin-top: 8px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; }
+  .sp { font-size: 18px; font-weight: 800; }
+  .mrp { color: var(--hint); text-decoration: line-through; font-size: 13px; }
+  .off { color: var(--good); font-weight: 700; font-size: 13.5px; }
+  .meta { margin-top: auto; padding-top: 8px; display: flex; flex-wrap: wrap; gap: 6px; font-size: 12px; }
+  .chip { padding: 2px 8px; border-radius: 999px; background: var(--bg); color: var(--hint); }
+  .chip.score { background: rgba(79,70,229,.12); color: var(--accent); font-weight: 700; }
+  .chip.hot { background: rgba(245,158,11,.15); color: #b45309; font-weight: 600; }
+  .x { position: absolute; right: 8px; top: 8px; width: 34px; height: 34px; border: 0; border-radius: 50%;
+    background: rgba(229,72,77,.12); color: var(--bad); font-size: 18px; font-weight: 800; line-height: 1;
+    display: flex; align-items: center; justify-content: center; cursor: pointer; }
+  .x:active { transform: scale(.92); }
+  .deal.removed { opacity: .45; transform: scale(.985); }
+  .deal.removed .photo, .deal.removed .body { filter: grayscale(1); }
+  .deal.removed .x { background: var(--accent); color: var(--accent-text); font-size: 13px; width: auto;
+    padding: 0 12px; border-radius: 17px; }
+  .removed-tag { display: none; color: var(--bad); font-weight: 700; font-size: 12px; margin-top: 6px; }
+  .deal.removed .removed-tag { display: block; }
+  .open { cursor: pointer; }
+  footer { position: fixed; left: 0; right: 0; bottom: 0; padding: 10px 12px calc(10px + env(safe-area-inset-bottom));
+    background: linear-gradient(transparent, var(--bg) 30%); }
+  #done { width: 100%; height: 50px; border: 0; border-radius: 12px; background: var(--accent);
+    color: var(--accent-text); font-size: 16px; font-weight: 700; cursor: pointer; }
+  #done:disabled { opacity: .5; }
+  .tg footer { display: none; }   /* inside Telegram the native bottom button is used */
+  .error { margin: 40px 20px; text-align: center; color: var(--hint); }
+</style>
+</head>
+<body>
+<header>
+  <h1>Review deals</h1>
+  <div class="sub" id="sub">Tap ✕ on any deal you don't want · tap a photo to open it</div>
+</header>
+<main id="list"></main>
+<footer><button id="done">Keep all</button></footer>
+
+<script>
+const tg = window.Telegram && Telegram.WebApp && Telegram.WebApp.initData !== undefined ? Telegram.WebApp : null;
+const inTelegram = !!(tg && tg.platform && tg.platform !== "unknown");
+if (inTelegram) { document.documentElement.classList.add("tg"); tg.ready(); tg.expand(); }
+
+const inr = n => Math.round(n).toLocaleString("en-IN");
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
+
+// Link format: ?d=<list id>.<base64url of raw-deflated JSON>   (Telegram uses the # part itself)
+//   JSON: {"bot": "<bot username>", "d": [{b, t, p, m, o, s, c, st, i, u, h}, ...]}
+function load() {
+  const param = new URLSearchParams(location.search).get("d") || "";
+  const dot = param.indexOf(".");
+  if (dot < 1) throw new Error("no deals in this link");
+  const id = param.slice(0, dot);
+  let b64 = param.slice(dot + 1).replace(/-/g, "+").replace(/_/g, "/");
+  b64 += "=".repeat((4 - b64.length % 4) % 4);
+  const bytes = Uint8Array.from(atob(b64), c => c.charCodeAt(0));
+  return {id, ...JSON.parse(pako.inflateRaw(bytes, {to: "string"}))};
+}
+
+let data, removed = new Set();
+try { data = load(); } catch (e) {
+  document.getElementById("list").innerHTML = `<div class="error">Couldn't read the deals (${esc(e.message)}).<br>Tap 👀 Review deals again in the chat.</div>`;
+}
+
+function render() {
+  const list = document.getElementById("list");
+  list.innerHTML = data.d.map((d, i) => `
+    <article class="deal${removed.has(i) ? " removed" : ""}" data-i="${i}">
+      <span class="num">${String(i + 1).padStart(2, "0")}</span>
+      <div class="photo open" data-u="${esc(d.u)}">${d.i ? `<img src="${esc(d.i)}" loading="lazy" alt="">` : ""}</div>
+      <div class="body">
+        <div class="brand">${esc(d.b)}</div>
+        <div class="title open" data-u="${esc(d.u)}">${esc(d.t)}</div>
+        <div class="price"><span class="sp">₹${inr(d.p)}</span>
+          ${d.m > d.p ? `<span class="mrp">₹${inr(d.m)}</span><span class="off">${d.o}% OFF</span>` : ""}</div>
+        <div class="removed-tag">Removed</div>
+        <div class="meta">
+          ${d.s != null ? `<span class="chip score">Score ${d.s}</span>` : ""}
+          ${d.h ? `<span class="chip hot">🔥 Trending</span>` : ""}
+          <span class="chip">${esc(d.st)}</span><span class="chip">${esc(d.c)}</span>
+        </div>
+      </div>
+      <button class="x" aria-label="${removed.has(i) ? "Undo" : "Remove"}">${removed.has(i) ? "Undo" : "✕"}</button>
+    </article>`).join("");
+  const kept = data.d.length - removed.size;
+  document.getElementById("sub").textContent = removed.size
+    ? `${kept} kept · ${removed.size} removed · tap ✕ to remove, Undo to bring back`
+    : "Tap ✕ on any deal you don't want · tap a photo to open it";
+  const label = kept === data.d.length ? `Keep all ${kept} deals` : kept ? `Keep ${kept} deal${kept > 1 ? "s" : ""}` : "Remove all";
+  const btn = document.getElementById("done");
+  btn.textContent = label; btn.disabled = kept === 0;
+  if (inTelegram) {
+    tg.MainButton.setText(label);
+    kept ? tg.MainButton.enable() : tg.MainButton.disable();
+    tg.MainButton.show();
+  }
+}
+
+function finish() {
+  const keep = data.d.map((_, i) => i).filter(i => !removed.has(i));
+  if (!keep.length) return;
+  // Back to the bot as "/start r<list id>_<kept positions in base 36>", e.g. r1234_0135789
+  const link = `https://t.me/${data.bot}?start=r${data.id}_${keep.map(i => i.toString(36)).join("")}`;
+  if (inTelegram) { tg.HapticFeedback && tg.HapticFeedback.notificationOccurred("success"); tg.openTelegramLink(link); tg.close(); }
+  else location.href = link;
+}
+
+if (data) {
+  render();
+  document.getElementById("list").addEventListener("click", e => {
+    const card = e.target.closest(".deal");
+    if (!card) return;
+    if (e.target.closest(".x")) {
+      const i = +card.dataset.i;
+      removed.has(i) ? removed.delete(i) : removed.add(i);
+      inTelegram && tg.HapticFeedback && tg.HapticFeedback.selectionChanged();
+      render();
+    } else if (e.target.closest(".open")) {
+      const u = e.target.closest(".open").dataset.u;
+      inTelegram ? tg.openLink(u) : window.open(u, "_blank");
+    }
+  });
+  document.getElementById("done").addEventListener("click", finish);
+  if (inTelegram) tg.MainButton.onClick(finish);
+}
+</script>
+</body>
+</html>
