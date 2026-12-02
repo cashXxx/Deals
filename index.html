@@ -227,16 +227,18 @@ if (data && !BROWSE) {
 
 // ---------------------------------------------------------------- 🛍 Check deals
 // Every top deal the bot has (deals.json, uploaded by the bot after each scan). Filter by store,
-// type, search; tap + to pick; "Make list" sends the picked keys back (tg.sendData).
+// type, search; tap + to pick; "Make list" opens the bot with the picks as
+// "/start c<published at, base 36>_<positions in deals.json, 2 base-36 chars each>"
+// (works however the app was opened: menu button, Open App, a link).
 const STORES = ["Myntra", "Ajio", "Tata CLiQ", "Nykaa", "Nykaa Fashion"];
 const TYPES = [["All", null], ["Women", g => g === "Women"], ["Men", g => g === "Men"],
                ["Kids & unisex", g => g === "Kids" || g === "Unisex"], ["Tech", g => g === "Tech"],
                ["Beauty", g => g === "Beauty"]];
 const SORTS = {score: (a, b) => (b.s ?? 0) - (a.s ?? 0) || b.o - a.o, off: (a, b) => b.o - a.o,
                low: (a, b) => a.p - b.p, rated: (a, b) => b.rc - a.rc};
-const MAX_PICKS = 30, PAGE = 40;
+const MAX_PICKS = 28, PAGE = 40;     // 28: Telegram's start links hold 64 characters
 const view = {store: "All", type: "All", sort: "score", q: "", shown: PAGE};
-let all = [], picked = [];
+let all = [], picked = [], meta = {};
 
 function browseCard(d) {
   const on = picked.includes(d.k);
@@ -303,10 +305,15 @@ function renderBrowse() {
 let sent = false;
 function sendPicks() {
   if (!picked.length || sent) return;
-  if (!(inTelegram && tg.sendData)) { alert("Open this from the 🛍 Check deals button in the bot."); return; }
+  const pos = new Map(all.map((d, i) => [d.k, i]));
+  const code = picked.map(k => pos.get(k).toString(36).padStart(2, "0")).join("");
+  const link = `https://t.me/${meta.bot}?start=c${meta.at.toString(36)}_${code}`;
   sent = true;
-  tg.HapticFeedback && tg.HapticFeedback.notificationOccurred("success");
-  tg.sendData(JSON.stringify({k: picked}));          // closes the mini app; the bot gets the keys
+  if (inTelegram) {
+    tg.MainButton.offClick(sendPicks);
+    tg.HapticFeedback && tg.HapticFeedback.notificationOccurred("success");
+    tg.openTelegramLink(link); tg.close();
+  } else location.href = link;
 }
 
 async function browse() {
@@ -319,6 +326,7 @@ async function browse() {
     if (!r.ok) throw new Error(`HTTP ${r.status}`);
     const j = await r.json();
     all = j.d || [];
+    meta = {at: j.at, bot: j.bot};
     const mins = Math.round((Date.now() / 1000 - j.at) / 60);
     document.getElementById("h1").textContent = `Check deals`;
     document.title = `Check deals · ${all.length}`;
