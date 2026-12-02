@@ -102,6 +102,17 @@ const inTelegram = !!(tg && tg.platform && tg.platform !== "unknown");
 if (inTelegram) { document.documentElement.classList.add("tg"); tg.ready(); tg.expand(); }
 
 const inr = n => Math.round(n).toLocaleString("en-IN");
+// Small photos for the 104 px thumbnails: Myntra and Nykaa Fashion send ~150-250 KB originals, ~10 KB resized.
+function thumb(u) {
+  if (!u) return u;
+  const m = u.match(/^(https:\/\/assets\.myntassets\.com\/)(?:[a-z]{1,4}_[^/]*\/)?((?:v1\/)?assets\/.*)$/);
+  if (m) return `${m[1]}w_240,q_70,c_limit,fl_progressive/${m[2]}`;
+  if (u.includes("/nykdesignstudio-images/pub/")) return u.replace("/nykdesignstudio-images/pub/", "/nykdesignstudio-images/tr:w-240/pub/");
+  return u;
+}
+let imgCount = 0;    // the first few load right away, the rest when scrolled near
+const img = u => u ? `<img src="${esc(thumb(u))}" data-o="${esc(u)}" ${imgCount++ < 6 ? 'fetchpriority="high"' : 'loading="lazy"'}
+  decoding="async" width="104" height="138" alt="" onerror="if(this.dataset.o&&this.src!==this.dataset.o)this.src=this.dataset.o">` : "";
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
 
 // Link format: ?d=<list id>.<base64url of raw-deflated JSON>   (Telegram uses the # part itself)
@@ -130,7 +141,7 @@ function card(d, i) {
   return `
     <article class="deal${spare ? " spare" : ""}${on ? (spare ? " added" : " removed") : ""}" data-i="${i}">
       <span class="num">${spare ? "+" + (i - n + 1) : String(i + 1).padStart(2, "0")}</span>
-      <div class="photo open" data-u="${esc(d.u)}">${d.i ? `<img src="${esc(d.i)}" loading="lazy" alt="">` : ""}</div>
+      <div class="photo open" data-u="${esc(d.u)}">${img(d.i)}</div>
       <div class="body">
         <div class="brand">${esc(d.b)}</div>
         <div class="title open" data-u="${esc(d.u)}">${esc(d.t)}</div>
@@ -158,6 +169,7 @@ function finalOrder() {
 }
 
 function render() {
+  imgCount = 0;
   const spares = data.d.slice(n);
   document.getElementById("list").innerHTML = data.d.slice(0, n).map(card).join("")
     + (spares.length ? `<h2>Swap in better picks</h2>
@@ -231,7 +243,7 @@ function browseCard(d) {
   return `
     <article class="deal${on ? " picked" : ""}" data-k="${esc(d.k)}">
       ${on ? `<span class="num" style="background:var(--good)">${picked.indexOf(d.k) + 1}</span>` : ""}
-      <div class="photo open" data-u="${esc(d.u)}">${d.i ? `<img src="${esc(d.i)}" loading="lazy" alt="">` : ""}</div>
+      <div class="photo open" data-u="${esc(d.u)}">${img(d.i)}</div>
       <div class="body">
         <div class="brand">${esc(d.b)}</div>
         <div class="title open" data-u="${esc(d.u)}">${esc(d.t)}</div>
@@ -269,6 +281,7 @@ function renderFilters() {
 }
 
 function renderBrowse() {
+  imgCount = 0;
   const list = all.filter(d => matches(d, view.store, view.type)).sort(SORTS[view.sort]);
   document.getElementById("list").innerHTML = list.length
     ? list.slice(0, view.shown).map(browseCard).join("")
