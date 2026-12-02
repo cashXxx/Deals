@@ -3,374 +3,723 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
-<title>Review deals</title>
-<!-- Telegram mini app API (theme colours, Done button, closing) -->
+<title>Deals</title>
+<!-- Telegram mini app API (theme colours, main button, back button, haptics) -->
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
-<!-- inflates the deals packed into the link -->
+<!-- inflates the deals packed into 👀 Review links -->
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pako/2.1.0/pako_inflate.min.js"></script>
 <style>
   :root {
-    --bg: var(--tg-theme-secondary-bg-color, #f1f2f6);
+    --bg: var(--tg-theme-secondary-bg-color, #f2f2f7);
     --card: var(--tg-theme-bg-color, #ffffff);
-    --text: var(--tg-theme-text-color, #1c1c1e);
-    --hint: var(--tg-theme-hint-color, #8e8e93);
+    --text: var(--tg-theme-text-color, #111114);
+    --hint: var(--tg-theme-hint-color, #8a8a93);
     --accent: var(--tg-theme-button-color, #4f46e5);
     --accent-text: var(--tg-theme-button-text-color, #ffffff);
-    --good: #0f9d58;
+    --line: rgba(127,127,140,.16);
+    --soft: rgba(127,127,140,.12);
+    --good: #16a34a;
     --bad: #e5484d;
+    --gold: #f59e0b;
+    --radius: 16px;
+    --shadow: 0 1px 2px rgba(0,0,0,.05), 0 4px 14px rgba(0,0,0,.05);
+    --tray-bottom: 0px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not(.tg) { --bg: #0f0f12; --card: #1b1b20; --text: #f2f2f5; --hint: #9a9aa5; --shadow: none; }
   }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body { margin: 0; background: var(--bg); color: var(--text);
-    font: 15px/1.35 -apple-system, "SF Pro Text", "Segoe UI", Roboto, sans-serif; }
-  header { position: sticky; top: 0; z-index: 2; padding: 12px 16px 10px; background: var(--bg); }
-  h1 { margin: 0; font-size: 19px; font-weight: 700; }
-  .sub { margin-top: 2px; color: var(--hint); font-size: 13px; }
-  main { padding: 2px 12px 110px; display: flex; flex-direction: column; gap: 10px; }
-  .deal { position: relative; display: flex; gap: 12px; padding: 10px; background: var(--card);
-    border-radius: 14px; box-shadow: 0 1px 2px rgba(0,0,0,.06); transition: opacity .15s, transform .15s; }
-  .num { position: absolute; left: 6px; top: 6px; min-width: 22px; height: 22px; padding: 0 6px;
-    border-radius: 11px; background: rgba(0,0,0,.6); color: #fff; font-size: 12px; font-weight: 700;
-    display: flex; align-items: center; justify-content: center; }
-  .photo { flex: 0 0 104px; height: 138px; border-radius: 10px; overflow: hidden; background: #e9e9ee; }
-  .photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
-  .body { flex: 1; min-width: 0; padding-right: 34px; display: flex; flex-direction: column; }
-  .brand { font-weight: 700; font-size: 15px; }
-  .title { margin-top: 2px; color: var(--hint); font-size: 13.5px;
+    font: 15px/1.35 -apple-system, "SF Pro Text", "Segoe UI", Roboto, "Helvetica Neue", sans-serif; }
+  body { overscroll-behavior-y: contain; }
+  button { font: inherit; color: inherit; border: 0; background: none; padding: 0; cursor: pointer; }
+  img { display: block; }
+
+  /* ---------- header ---------- */
+  header { position: sticky; top: 0; z-index: 5; background: var(--bg); padding: 10px 12px 8px;
+    border-bottom: 1px solid transparent; transition: border-color .2s; }
+  header.scrolled { border-bottom-color: var(--line); }
+  .titlebar { display: flex; align-items: center; gap: 10px; }
+  .titles { flex: 1; min-width: 0; }
+  h1 { margin: 0; font-size: 21px; font-weight: 800; letter-spacing: -.3px; }
+  .sub { margin-top: 1px; color: var(--hint); font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .live { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--good);
+    margin-right: 5px; vertical-align: 1px; box-shadow: 0 0 0 0 rgba(22,163,74,.5); animation: pulse 2s infinite; }
+  @keyframes pulse { 70% { box-shadow: 0 0 0 6px rgba(22,163,74,0); } 100% { box-shadow: 0 0 0 0 rgba(22,163,74,0); } }
+  .iconbtn { width: 38px; height: 38px; border-radius: 12px; background: var(--card); box-shadow: var(--shadow);
+    display: grid; place-items: center; flex: 0 0 auto; }
+  .iconbtn svg { width: 19px; height: 19px; }
+  .search { position: relative; display: block; margin-top: 10px; }
+  .search svg { position: absolute; left: 11px; top: 50%; width: 17px; height: 17px; transform: translateY(-50%); color: var(--hint); }
+  .search input { width: 100%; height: 40px; padding: 0 36px; border-radius: 12px; border: 0; outline: 0;
+    background: var(--card); color: var(--text); font: inherit; font-size: 15px; box-shadow: var(--shadow); -webkit-appearance: none; appearance: none; }
+  .search input::placeholder { color: var(--hint); }
+  .search input::-webkit-search-cancel-button { display: none; }
+  .search .clear { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); width: 24px; height: 24px;
+    border-radius: 50%; background: var(--soft); color: var(--hint); font-size: 12px; display: none; }
+  .search.has .clear { display: grid; place-items: center; }
+  .chips { display: flex; gap: 7px; overflow-x: auto; margin: 9px -12px 0; padding: 0 12px 2px; scrollbar-width: none; }
+  .chips::-webkit-scrollbar { display: none; }
+  .chip { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px;
+    border-radius: 999px; background: var(--card); box-shadow: var(--shadow); font-size: 13.5px; font-weight: 600;
+    white-space: nowrap; transition: transform .1s, background .15s; }
+  .chip:active { transform: scale(.95); }
+  .chip small { color: var(--hint); font-weight: 600; font-size: 12px; }
+  .chip.on { background: var(--accent); color: var(--accent-text); }
+  .chip.on small { color: inherit; opacity: .75; }
+  .chip .dot { width: 8px; height: 8px; border-radius: 50%; }
+  .chip.ghost { background: var(--soft); box-shadow: none; }
+  .chip.ghost.on { background: var(--accent); }
+  .sep { flex: 0 0 1px; background: var(--line); margin: 6px 2px; }
+
+  /* ---------- lists ---------- */
+  main { padding: 10px 12px calc(110px + env(safe-area-inset-bottom)); }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .rows { display: flex; flex-direction: column; gap: 10px; }
+  .count { color: var(--hint); font-size: 12.5px; margin: 0 2px 8px; display: flex; justify-content: space-between; }
+  .count button { color: var(--accent); font-weight: 600; font-size: 12.5px; }
+
+  .card { position: relative; background: var(--card); border-radius: var(--radius); box-shadow: var(--shadow);
+    overflow: hidden; transition: transform .15s, opacity .2s, box-shadow .2s; animation: rise .25s ease both; cursor: pointer; }
+  @keyframes rise { from { opacity: 0; transform: translateY(6px); } }
+  .card:active { transform: scale(.985); }
+  .card.picked { box-shadow: 0 0 0 2px var(--good), var(--shadow); }
+  .pic { position: relative; background: var(--soft); overflow: hidden; }
+  .pic img { width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .3s; }
+  .pic img.ok { opacity: 1; }
+  .grid .pic { aspect-ratio: 3 / 4; }
+  .badge { position: absolute; left: 8px; top: 8px; padding: 3px 7px; border-radius: 8px; font-size: 11.5px;
+    font-weight: 800; color: #fff; background: var(--good); letter-spacing: .2px; }
+  .score { display: inline-flex; align-items: center; gap: 3px; padding: 2px 7px; border-radius: 7px;
+    font-size: 11.5px; font-weight: 800; color: #fff; background: #3b82f6; flex: 0 0 auto; }
+  .score.green { background: var(--good); }
+  .score.gold { background: linear-gradient(135deg, #f59e0b, #f97316); }
+  .pic .score { position: absolute; left: 8px; bottom: 8px; box-shadow: 0 1px 4px rgba(0,0,0,.25); }
+  .hot { position: absolute; right: 8px; bottom: 8px; padding: 2px 7px; border-radius: 7px; font-size: 11px;
+    font-weight: 700; background: rgba(0,0,0,.55); color: #fff; }
+  .add { position: absolute; right: 8px; top: 8px; width: 34px; height: 34px; border-radius: 50%;
+    background: rgba(255,255,255,.95); color: #111; display: grid; place-items: center; font-size: 22px;
+    font-weight: 600; box-shadow: 0 2px 8px rgba(0,0,0,.18); transition: transform .15s, background .2s; }
+  .add:active { transform: scale(.88); }
+  .add.on { background: var(--good); color: #fff; font-size: 14px; font-weight: 800; }
+  .info { padding: 9px 10px 11px; }
+  .brand { font-weight: 750; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .name { margin-top: 1px; color: var(--hint); font-size: 12.5px; line-height: 1.3;
     display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-  .price { margin-top: 8px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; }
-  .sp { font-size: 18px; font-weight: 800; }
-  .mrp { color: var(--hint); text-decoration: line-through; font-size: 13px; }
-  .off { color: var(--good); font-weight: 700; font-size: 13.5px; }
-  .meta { margin-top: auto; padding-top: 8px; display: flex; flex-wrap: wrap; gap: 6px; font-size: 12px; }
-  .chip { padding: 2px 8px; border-radius: 999px; background: var(--bg); color: var(--hint); }
-  .chip.score { background: rgba(79,70,229,.12); color: var(--accent); font-weight: 700; }
-  .chip.hot { background: rgba(245,158,11,.15); color: #b45309; font-weight: 600; }
-  .x { position: absolute; right: 8px; top: 8px; width: 34px; height: 34px; border: 0; border-radius: 50%;
-    background: rgba(229,72,77,.12); color: var(--bad); font-size: 18px; font-weight: 800; line-height: 1;
-    display: flex; align-items: center; justify-content: center; cursor: pointer; }
-  .x:active { transform: scale(.92); }
-  .deal.removed { opacity: .45; transform: scale(.985); }
-  .deal.removed .photo, .deal.removed .body { filter: grayscale(1); }
-  .deal.removed .x { background: var(--accent); color: var(--accent-text); font-size: 13px; width: auto;
-    padding: 0 12px; border-radius: 17px; }
-  .removed-tag { display: none; color: var(--bad); font-weight: 700; font-size: 12px; margin-top: 6px; }
-  .deal.removed .removed-tag { display: block; }
-  .open { cursor: pointer; }
-  h2 { margin: 14px 4px 0; font-size: 16px; font-weight: 700; }
-  .h2sub { margin: 2px 4px 0; color: var(--hint); font-size: 13px; }
-  .spare .x { background: rgba(15,157,88,.14); color: var(--good); font-size: 22px; }
-  .spare .num { background: var(--good); }
-  .spare.added { box-shadow: 0 0 0 2px var(--good); }
-  .spare.added .x { background: var(--good); color: #fff; font-size: 13px; width: auto; padding: 0 12px; border-radius: 17px; }
-  .added-tag { display: none; color: var(--good); font-weight: 700; font-size: 12px; margin-top: 6px; }
-  .spare.added .added-tag { display: block; }
-  footer { position: fixed; left: 0; right: 0; bottom: 0; padding: 10px 12px calc(10px + env(safe-area-inset-bottom));
-    background: linear-gradient(transparent, var(--bg) 30%); }
-  #done { width: 100%; height: 50px; border: 0; border-radius: 12px; background: var(--accent);
-    color: var(--accent-text); font-size: 16px; font-weight: 700; cursor: pointer; }
-  #done:disabled { opacity: .5; }
-  .tg footer { display: none; }   /* inside Telegram the native bottom button is used */
-  .error { margin: 40px 20px; text-align: center; color: var(--hint); }
-  /* 🛍 Check deals */
-  .bar { display: flex; gap: 6px; overflow-x: auto; padding: 8px 0 0; scrollbar-width: none; }
-  .bar::-webkit-scrollbar { display: none; }
-  .f { flex: 0 0 auto; padding: 6px 12px; border-radius: 999px; border: 0; background: var(--card); color: var(--text);
-    font: 600 13px/1.2 inherit; font-family: inherit; cursor: pointer; box-shadow: 0 1px 2px rgba(0,0,0,.06); }
-  .f.on { background: var(--accent); color: var(--accent-text); }
-  .f small { opacity: .7; font-weight: 500; }
-  .tools { display: flex; gap: 8px; padding-top: 8px; }
-  .tools input, .tools select { flex: 1; min-width: 0; height: 34px; padding: 0 10px; border-radius: 10px; border: 0;
-    background: var(--card); color: var(--text); font: 14px inherit; font-family: inherit; }
-  .tools select { flex: 0 0 auto; }
-  .more { margin: 6px auto 0; padding: 10px 18px; border: 0; border-radius: 10px; background: var(--card);
-    color: var(--accent); font: 600 14px inherit; font-family: inherit; cursor: pointer; }
-  .picked { box-shadow: 0 0 0 2px var(--good); }
+  .price { margin-top: 6px; display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 6px; }
+  .sp { font-size: 16.5px; font-weight: 800; letter-spacing: -.2px; }
+  .mrp { color: var(--hint); font-size: 12px; text-decoration: line-through; }
+  .off { color: var(--good); font-weight: 800; font-size: 12.5px; }
+  .meta { margin-top: 6px; display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: var(--hint);
+    white-space: nowrap; overflow: hidden; }
+  .meta .star { color: var(--gold); }
+  .meta .st { display: inline-flex; align-items: center; gap: 4px; overflow: hidden; text-overflow: ellipsis; }
+  .meta .st i { width: 6px; height: 6px; border-radius: 50%; flex: 0 0 auto; }
+
+  /* list layout */
+  .rows .card { display: flex; gap: 12px; padding: 10px; }
+  .rows .pic { flex: 0 0 96px; height: 128px; border-radius: 12px; }
+  .rows .info { flex: 1; min-width: 0; padding: 2px 40px 0 0; }
+  .rows .badge { left: 6px; top: 6px; }
+  .rows .add { top: 10px; right: 10px; width: 32px; height: 32px; background: var(--soft); color: var(--text); box-shadow: none; }
+  .rows .add.on { background: var(--good); color: #fff; }
+  .num { position: absolute; left: 6px; bottom: 6px; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 11px;
+    background: rgba(0,0,0,.6); color: #fff; font-size: 11.5px; font-weight: 800; display: grid; place-items: center; }
+
+  /* review */
+  .x { position: absolute; top: 10px; right: 10px; width: 32px; height: 32px; border-radius: 50%;
+    background: rgba(229,72,77,.12); color: var(--bad); font-size: 15px; font-weight: 800; display: grid; place-items: center; }
+  .card.removed { opacity: .5; }
+  .card.removed .pic, .card.removed .info > :not(.tag) { filter: grayscale(1); }
+  .card.removed .x { width: auto; padding: 0 12px; border-radius: 16px; background: var(--accent); color: var(--accent-text); font-size: 12.5px; }
+  .tag { display: none; margin-top: 6px; font-size: 12px; font-weight: 800; }
+  .card.removed .tag { display: block; color: var(--bad); }
+  .section { display: flex; align-items: baseline; justify-content: space-between; margin: 22px 2px 4px; }
+  .section h2 { margin: 0; font-size: 17px; font-weight: 800; }
+  .section span { color: var(--hint); font-size: 12.5px; }
+  .hint { color: var(--hint); font-size: 12.5px; margin: 0 2px 10px; }
+  .carousel { display: flex; gap: 10px; overflow-x: auto; margin: 0 -12px; padding: 2px 12px 8px; scroll-snap-type: x mandatory;
+    scrollbar-width: none; }
+  .carousel::-webkit-scrollbar { display: none; }
+  .carousel .card { flex: 0 0 156px; scroll-snap-align: start; }
+  .carousel .pic { aspect-ratio: 3 / 4; }
+
+  /* skeleton */
+  .skel { cursor: default; }
+  .skel .pic, .skel .line { background: linear-gradient(90deg, var(--soft) 25%, rgba(127,127,140,.22) 50%, var(--soft) 75%);
+    background-size: 200% 100%; animation: shimmer 1.2s infinite; }
+  .skel .line { height: 11px; border-radius: 6px; margin-top: 8px; }
+  @keyframes shimmer { to { background-position: -200% 0; } }
+
+  .empty { text-align: center; color: var(--hint); padding: 60px 24px; }
+  .empty b { display: block; color: var(--text); font-size: 17px; margin: 10px 0 4px; }
+  .empty .big { font-size: 40px; }
+  .empty button { margin-top: 14px; color: var(--accent); font-weight: 700; }
+
+  /* tray of picked deals */
+  #tray { position: fixed; left: 10px; right: 10px; bottom: calc(var(--tray-bottom) + 10px + env(safe-area-inset-bottom)); z-index: 6;
+    display: flex; align-items: center; gap: 10px; padding: 8px 8px 8px 10px; border-radius: 18px; cursor: pointer;
+    background: var(--card); box-shadow: 0 6px 24px rgba(0,0,0,.18); transform: translateY(calc(100% + 140px)); visibility: hidden;
+    transition: transform .25s, visibility 0s .25s; }
+  #tray.show { transform: none; visibility: visible; transition: transform .25s; }
+  .stack { display: flex; }
+  .stack img, .stack span { width: 34px; height: 34px; border-radius: 10px; object-fit: cover; border: 2px solid var(--card);
+    margin-left: -10px; background: var(--soft); }
+  .stack :first-child { margin-left: 0; }
+  .stack span { display: grid; place-items: center; font-size: 12px; font-weight: 800; color: var(--hint); }
+  .traytext { flex: 1; min-width: 0; font-size: 14px; font-weight: 700; }
+  .traytext small { display: block; color: var(--hint); font-weight: 500; font-size: 12px; }
+  .pill { height: 34px; padding: 0 14px; border-radius: 12px; background: var(--soft); font-weight: 700; font-size: 13.5px; }
+
+  footer { position: fixed; left: 0; right: 0; bottom: 0; z-index: 6; padding: 10px 12px calc(10px + env(safe-area-inset-bottom));
+    background: linear-gradient(transparent, var(--bg) 35%); }
+  #done { width: 100%; height: 50px; border-radius: 14px; background: var(--accent); color: var(--accent-text);
+    font-size: 16px; font-weight: 800; }
+  #done:disabled { opacity: .45; }
+  .tg footer { display: none; }   /* inside Telegram the native main button is used */
+
+  /* bottom sheet */
+  .sheet { position: fixed; inset: 0; z-index: 20; pointer-events: none; }
+  .sheet .scrim { position: absolute; inset: 0; background: rgba(0,0,0,.4); opacity: 0; transition: opacity .2s; }
+  .sheet .panel { position: absolute; left: 0; right: 0; bottom: 0; max-height: 88vh; overflow-y: auto;
+    background: var(--card); border-radius: 22px 22px 0 0; padding: 8px 16px calc(18px + env(safe-area-inset-bottom));
+    transform: translateY(100%); transition: transform .28s cubic-bezier(.2,.8,.2,1); }
+  .sheet.open { pointer-events: auto; }
+  .sheet.open .scrim { opacity: 1; }
+  .sheet.open .panel { transform: none; }
+  .sheet .rows .card { background: var(--bg); box-shadow: none; }
+  .grab { width: 38px; height: 5px; border-radius: 3px; background: var(--line); margin: 0 auto 12px; }
+  .detail .hero { position: relative; border-radius: 16px; overflow: hidden; background: var(--soft); aspect-ratio: 4 / 5;
+    max-height: 50vh; margin: 0 auto; }
+  .detail .hero img { width: 100%; height: 100%; object-fit: contain; }
+  .detail h3 { margin: 14px 0 2px; font-size: 19px; font-weight: 800; }
+  .detail .name { -webkit-line-clamp: 4; line-clamp: 4; font-size: 14px; }
+  .detail .price { margin-top: 10px; }
+  .detail .sp { font-size: 24px; }
+  .detail .mrp { font-size: 14px; }
+  .detail .off { font-size: 15px; }
+  .facts { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 12px; }
+  .fact { display: inline-flex; align-items: center; gap: 5px; padding: 5px 10px; border-radius: 10px; background: var(--soft); font-size: 12.5px; font-weight: 600; }
+  .actions { display: flex; gap: 10px; margin-top: 16px; }
+  .actions button { flex: 1; height: 48px; border-radius: 14px; font-weight: 800; font-size: 15px; background: var(--soft); }
+  .actions .primary { background: var(--accent); color: var(--accent-text); }
+  .actions .good { background: var(--good); color: #fff; }
+  .actions .danger { background: rgba(229,72,77,.12); color: var(--bad); }
+  .sheet h4 { margin: 2px 0 12px; font-size: 18px; font-weight: 800; }
+  .opt { width: 100%; display: flex; align-items: center; justify-content: space-between; padding: 14px 4px;
+    border-bottom: 1px solid var(--line); font-size: 15.5px; font-weight: 600; text-align: left; }
+  .opt:last-child { border-bottom: 0; }
+  .opt .tick { color: var(--accent); font-weight: 800; }
+
+  #toast { position: fixed; left: 50%; top: 14px; z-index: 30; transform: translate(-50%, -160%); padding: 9px 16px;
+    border-radius: 999px; background: rgba(20,20,24,.92); color: #fff; font-size: 13.5px; font-weight: 600;
+    transition: transform .25s; white-space: nowrap; pointer-events: none; }
+  #toast.show { transform: translate(-50%, 0); }
 </style>
 </head>
 <body>
-<header>
-  <h1 id="h1">Review deals</h1>
-  <div class="sub" id="sub"></div>
-  <div id="filters"></div>
-</header>
+<header id="top"></header>
 <main id="list"></main>
-<footer><button id="done">Keep all</button></footer>
+<div id="tray"></div>
+<footer><button id="done" disabled>Loading…</button></footer>
+<div class="sheet" id="sheet"><div class="scrim"></div><div class="panel"></div></div>
+<div id="toast"></div>
 
 <script>
+// ================================================================= shared
 const tg = window.Telegram && Telegram.WebApp && Telegram.WebApp.initData !== undefined ? Telegram.WebApp : null;
 const inTelegram = !!(tg && tg.platform && tg.platform !== "unknown");
-if (inTelegram) { document.documentElement.classList.add("tg"); tg.ready(); tg.expand(); }
-
+if (inTelegram) {
+  document.documentElement.classList.add("tg");
+  tg.ready(); tg.expand();
+  try { tg.setHeaderColor("secondary_bg_color"); tg.setBackgroundColor("secondary_bg_color"); } catch (e) {}
+} else {
+  document.documentElement.style.setProperty("--tray-bottom", "70px");   // above the page's own button
+}
+const $ = id => document.getElementById(id);
 const inr = n => Math.round(n).toLocaleString("en-IN");
-// Small photos for the 104 px thumbnails: Myntra and Nykaa Fashion send ~150-250 KB originals, ~10 KB resized.
-function thumb(u) {
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
+const haptic = kind => {
+  try {
+    if (kind === "select") tg.HapticFeedback.selectionChanged();
+    else if (kind === "light" || kind === "medium") tg.HapticFeedback.impactOccurred(kind);
+    else tg.HapticFeedback.notificationOccurred(kind);
+  } catch (e) {}
+};
+const STORE_COLOR = {"Myntra": "#ff3f6c", "Ajio": "#4a90c2", "Tata CLiQ": "#9b51e0", "Nykaa": "#fc2779", "Nykaa Fashion": "#f0883e"};
+const scoreClass = s => s >= 100 ? "gold" : s >= 90 ? "green" : "";
+const scoreTag = s => s != null ? `<span class="score ${scoreClass(s)}">${s >= 100 ? "🔥 " : ""}${s}</span>` : "";
+
+// Smaller photos: Myntra and Nykaa Fashion send ~150-250 KB originals, ~10-20 KB resized.
+function thumb(u, w) {
   if (!u) return u;
   const m = u.match(/^(https:\/\/assets\.myntassets\.com\/)(?:[a-z]{1,4}_[^/]*\/)?((?:v1\/)?assets\/.*)$/);
-  if (m) return `${m[1]}w_240,q_70,c_limit,fl_progressive/${m[2]}`;
-  if (u.includes("/nykdesignstudio-images/pub/")) return u.replace("/nykdesignstudio-images/pub/", "/nykdesignstudio-images/tr:w-240/pub/");
+  if (m) return `${m[1]}w_${w},q_70,c_limit,fl_progressive/${m[2]}`;
+  if (u.includes("/nykdesignstudio-images/pub/")) return u.replace("/nykdesignstudio-images/pub/", `/nykdesignstudio-images/tr:w-${w}/pub/`);
   return u;
 }
-let imgCount = 0;    // the first few load right away, the rest when scrolled near
-const img = u => u ? `<img src="${esc(thumb(u))}" data-o="${esc(u)}" ${imgCount++ < 6 ? 'fetchpriority="high"' : 'loading="lazy"'}
-  decoding="async" width="104" height="138" alt="" onerror="if(this.dataset.o&&this.src!==this.dataset.o)this.src=this.dataset.o">` : "";
-const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
+let imgCount = 0;    // the first few photos load right away, the rest when scrolled near
+function img(u, w = 400) {
+  if (!u) return "";
+  const eager = imgCount++ < 6;
+  return `<img src="${esc(thumb(u, w))}" data-o="${esc(u)}" ${eager ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async" alt=""
+    onload="this.classList.add('ok')" onerror="if(this.dataset.o&&this.src!==this.dataset.o)this.src=this.dataset.o;else this.classList.add('ok')">`;
+}
 
-// Link format: ?d=<list id>.<base64url of raw-deflated JSON>   (Telegram uses the # part itself)
+let toastTimer;
+function toast(text) {
+  const t = $("toast"); t.textContent = text; t.classList.add("show");
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove("show"), 1600);
+}
+
+// One main action: Telegram's native button inside Telegram, the page's own button outside it.
+let mainAction = null;
+function setMain(label, enabled, action) {
+  mainAction = enabled ? action : null;
+  const b = $("done"); b.textContent = label; b.disabled = !enabled;
+  if (inTelegram) {
+    tg.MainButton.setText(label);
+    enabled ? tg.MainButton.enable() : tg.MainButton.disable();
+    tg.MainButton.show();
+  }
+}
+$("done").addEventListener("click", () => mainAction && mainAction());
+if (inTelegram) tg.MainButton.onClick(() => mainAction && mainAction());
+
+// Bottom sheet (Telegram's back button, a tap outside or a swipe down closes it).
+const sheet = $("sheet");
+function openSheet(html, bind) {
+  const panel = sheet.querySelector(".panel");
+  panel.innerHTML = `<div class="grab"></div>${html}`;
+  panel.scrollTop = 0;
+  requestAnimationFrame(() => sheet.classList.add("open"));
+  if (inTelegram) tg.BackButton.show();
+  bind && bind(panel);
+}
+function closeSheet() {
+  sheet.classList.remove("open");
+  if (inTelegram) tg.BackButton.hide();
+}
+sheet.querySelector(".scrim").addEventListener("click", closeSheet);
+if (inTelegram) tg.BackButton.onClick(closeSheet);
+let touchY = null;
+sheet.addEventListener("touchstart", e => { touchY = sheet.querySelector(".panel").scrollTop <= 0 ? e.touches[0].clientY : null; }, {passive: true});
+sheet.addEventListener("touchend", e => { if (touchY != null && e.changedTouches[0].clientY - touchY > 80) closeSheet(); touchY = null; });
+
+function openProduct(u) { inTelegram ? tg.openLink(u) : window.open(u, "_blank"); }
+window.addEventListener("scroll", () => $("top").classList.toggle("scrolled", scrollY > 4), {passive: true});
+
+const storeDot = st => `<i style="background:${STORE_COLOR[st] || "var(--hint)"}"></i>`;
+function priceBlock(d) {
+  return `<div class="price"><span class="sp">₹${inr(d.p)}</span>${d.m > d.p ? `<span class="mrp">₹${inr(d.m)}</span><span class="off">${d.o}% off</span>` : ""}</div>`;
+}
+function metaBlock(d, lead = "") {      // lead: score / trending tags shown first (list layout)
+  const rating = d.r && d.rc >= 5 ? `<span><span class="star">★</span> ${d.r} (${inr(d.rc)})</span>` : "";
+  return `<div class="meta">${lead}${rating}<span class="st">${storeDot(d.st)}${esc(d.st)}</span></div>`;
+}
+
+// The detail sheet for one deal; `button` = {label, cls, action} for its main action.
+function showDetail(d, button) {
+  openSheet(`
+    <div class="detail">
+      <div class="hero">${img(d.i, 720)}${d.m > d.p ? `<span class="badge">-${d.o}%</span>` : ""}</div>
+      <h3>${esc(d.b)}</h3>
+      <div class="name">${esc(d.t)}</div>
+      ${priceBlock(d)}
+      <div class="facts">
+        ${d.s != null ? `<span class="fact">BuyHatke score ${scoreTag(d.s)}</span>` : ""}
+        ${d.r && d.rc >= 5 ? `<span class="fact"><span style="color:var(--gold)">★</span> ${d.r} · ${inr(d.rc)} ratings</span>` : ""}
+        ${d.h ? `<span class="fact">🔥 Trending tech</span>` : ""}
+        <span class="fact"><span style="color:${STORE_COLOR[d.st] || "inherit"}">●</span> ${esc(d.st)}</span>
+        ${d.c ? `<span class="fact">${esc(d.c)}</span>` : ""}
+        ${d.m > d.p ? `<span class="fact">You save ₹${inr(d.m - d.p)}</span>` : ""}
+      </div>
+      <div class="actions">
+        <button data-a="open">Open on ${esc(d.st)} ↗</button>
+        ${button ? `<button class="${button.cls}" data-a="main">${button.label}</button>` : ""}
+      </div>
+    </div>`, panel => {
+    panel.querySelector('[data-a="open"]').onclick = () => openProduct(d.u);
+    const b = panel.querySelector('[data-a="main"]');
+    if (b) b.onclick = () => { button.action(); closeSheet(); };
+  });
+}
+
+function skeleton(grid) {
+  const one = `<div class="card skel"><div class="pic"></div><div class="info"><div class="line" style="width:55%"></div><div class="line"></div><div class="line" style="width:40%"></div></div></div>`;
+  return `<div class="${grid ? "grid" : "rows"}">${one.repeat(6)}</div>`;
+}
+
+const ICON = {
+  search: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>`,
+  grid: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><rect x="13.5" y="13.5" width="7" height="7" rx="2"/></svg>`,
+  rows: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3.5" y="4" width="6" height="6" rx="1.5"/><rect x="3.5" y="14" width="6" height="6" rx="1.5"/><path d="M13 6h8M13 9h5M13 16h8M13 19h5"/></svg>`,
+  sort: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M7 4v16M3.5 16.5 7 20l3.5-3.5M17 20V4M13.5 7.5 17 4l3.5 3.5"/></svg>`,
+};
+
+const params = new URLSearchParams(location.search);
+const BROWSE = params.get("mode") === "browse";
+
+// ================================================================= 👀 Review
+// Link: ?d=<list id>.<base64url of raw-deflated JSON>   (Telegram uses the # part itself)
 //   JSON: {"bot": "<bot username>", "n": <deals in the list>, "d": [{b, t, p, m, o, s, c, st, i, u, h}, ...]}
 //   d[0..n-1] are the list, d[n..] spares that can be swapped in.
-function load() {
-  const param = new URLSearchParams(location.search).get("d") || "";
+// Back to the bot as "/start r<list id>_<positions to keep, in order, base 36>".
+function loadReview() {
+  const param = params.get("d") || "";
   const dot = param.indexOf(".");
   if (dot < 1) throw new Error("no deals in this link");
-  const id = param.slice(0, dot);
   let b64 = param.slice(dot + 1).replace(/-/g, "+").replace(/_/g, "/");
   b64 += "=".repeat((4 - b64.length % 4) % 4);
   const bytes = Uint8Array.from(atob(b64), c => c.charCodeAt(0));
-  return {id, ...JSON.parse(pako.inflateRaw(bytes, {to: "string"}))};
+  return {id: param.slice(0, dot), ...JSON.parse(pako.inflateRaw(bytes, {to: "string"}))};
 }
 
-const BROWSE = new URLSearchParams(location.search).get("mode") === "browse";
-let data, n = 0, removed = new Set(), added = [];   // added: spare positions, in the order tapped
-if (!BROWSE) try { data = load(); n = data.n ?? data.d.length; } catch (e) {
-  document.getElementById("list").innerHTML = `<div class="error">Couldn't read the deals (${esc(e.message)}).<br>Tap 👀 Review deals again in the chat.</div>`;
-}
-
-function card(d, i) {
-  const spare = i >= n, on = spare ? added.includes(i) : removed.has(i);
-  const btn = spare ? (on ? "Undo" : "+") : (on ? "Undo" : "✕");
-  return `
-    <article class="deal${spare ? " spare" : ""}${on ? (spare ? " added" : " removed") : ""}" data-i="${i}">
-      <span class="num">${spare ? "+" + (i - n + 1) : String(i + 1).padStart(2, "0")}</span>
-      <div class="photo open" data-u="${esc(d.u)}">${img(d.i)}</div>
-      <div class="body">
-        <div class="brand">${esc(d.b)}</div>
-        <div class="title open" data-u="${esc(d.u)}">${esc(d.t)}</div>
-        <div class="price"><span class="sp">₹${inr(d.p)}</span>
-          ${d.m > d.p ? `<span class="mrp">₹${inr(d.m)}</span><span class="off">${d.o}% OFF</span>` : ""}</div>
-        <div class="removed-tag">Removed</div><div class="added-tag">Added ✓</div>
-        <div class="meta">
-          ${d.s != null ? `<span class="chip score">Score ${d.s}</span>` : ""}
-          ${d.h ? `<span class="chip hot">🔥 Trending</span>` : ""}
-          <span class="chip">${esc(d.st)}</span><span class="chip">${esc(d.c)}</span>
-        </div>
-      </div>
-      <button class="x" aria-label="${spare ? (on ? "Undo" : "Add") : (on ? "Undo" : "Remove")}">${btn}</button>
-    </article>`;
-}
-
-// Final order: the list as it was, each removed deal's place taken by the next added spare; extra spares at the end.
-function finalOrder() {
-  const queue = [...added], out = [];
-  for (let i = 0; i < n; i++) {
-    if (!removed.has(i)) out.push(i);
-    else if (queue.length) out.push(queue.shift());
-  }
-  return out.concat(queue);
-}
-
-function render() {
-  imgCount = 0;
-  const spares = data.d.slice(n);
-  document.getElementById("list").innerHTML = data.d.slice(0, n).map(card).join("")
-    + (spares.length ? `<h2>Swap in better picks</h2>
-       <div class="h2sub">Top-scored, well-rated deals · tap + to add (each fills a removed deal's place)</div>`
-       + spares.map((d, j) => card(d, n + j)).join("") : "");
-  const total = finalOrder().length;
-  const parts = [];
-  if (removed.size) parts.push(`${removed.size} removed`);
-  if (added.length) parts.push(`${added.length} added`);
-  document.getElementById("sub").textContent = parts.length
-    ? `${total} deals · ${parts.join(" · ")} · Undo brings back`
-    : "Tap ✕ on any deal you don't want · tap a photo to open it";
-  const label = !total ? "Remove all" : !removed.size && !added.length ? `Keep all ${total} deals`
-    : `Keep ${total} deal${total > 1 ? "s" : ""}`;
-  const btn = document.getElementById("done");
-  btn.textContent = label; btn.disabled = total === 0;
-  if (inTelegram) {
-    tg.MainButton.setText(label);
-    total ? tg.MainButton.enable() : tg.MainButton.disable();
-    tg.MainButton.show();
-  }
-}
-
-let finished = false;
-function finish() {
-  const keep = finalOrder();
-  if (!keep.length || finished) return;
-  finished = true;                                   // send the choice back only once
-  if (inTelegram) tg.MainButton.offClick(finish);
-  // Back to the bot as "/start r<list id>_<positions to keep, in order, base 36>", e.g. r1234_01a35789
-  const link = `https://t.me/${data.bot}?start=r${data.id}_${keep.map(i => i.toString(36)).join("")}`;
-  if (inTelegram) { tg.HapticFeedback && tg.HapticFeedback.notificationOccurred("success"); tg.openTelegramLink(link); tg.close(); }
-  else location.href = link;
-}
-
-if (data && !BROWSE) {
-  render();
-  document.getElementById("list").addEventListener("click", e => {
-    const card = e.target.closest(".deal");
-    if (!card) return;
-    if (e.target.closest(".x")) {
-      const i = +card.dataset.i;
-      if (i >= n) added.includes(i) ? added.splice(added.indexOf(i), 1) : added.push(i);
-      else removed.has(i) ? removed.delete(i) : removed.add(i);
-      inTelegram && tg.HapticFeedback && tg.HapticFeedback.selectionChanged();
-      render();
-    } else if (e.target.closest(".open")) {
-      const u = e.target.closest(".open").dataset.u;
-      inTelegram ? tg.openLink(u) : window.open(u, "_blank");
-    }
-  });
-  document.getElementById("done").addEventListener("click", finish);
-  if (inTelegram) tg.MainButton.onClick(finish);
-}
-
-// ---------------------------------------------------------------- 🛍 Check deals
-// Every top deal the bot has (deals.json, uploaded by the bot after each scan). Filter by store,
-// type, search; tap + to pick; "Make list" opens the bot with the picks as
-// "/start c<published at, base 36>_<positions in deals.json, 2 base-36 chars each>"
-// (works however the app was opened: menu button, Open App, a link).
-const STORES = ["Myntra", "Ajio", "Tata CLiQ", "Nykaa", "Nykaa Fashion"];
-const TYPES = [["All", null], ["Women", g => g === "Women"], ["Men", g => g === "Men"],
-               ["Kids & unisex", g => g === "Kids" || g === "Unisex"], ["Tech", g => g === "Tech"],
-               ["Beauty", g => g === "Beauty"]];
-const SORTS = {score: (a, b) => (b.s ?? 0) - (a.s ?? 0) || b.o - a.o, off: (a, b) => b.o - a.o,
-               low: (a, b) => a.p - b.p, rated: (a, b) => b.rc - a.rc};
-const MAX_PICKS = 28, PAGE = 40;     // 28: Telegram's start links hold 64 characters
-const view = {store: "All", type: "All", sort: "score", q: "", shown: PAGE};
-let all = [], picked = [], meta = {};
-
-function browseCard(d) {
-  const on = picked.includes(d.k);
-  return `
-    <article class="deal${on ? " picked" : ""}" data-k="${esc(d.k)}">
-      ${on ? `<span class="num" style="background:var(--good)">${picked.indexOf(d.k) + 1}</span>` : ""}
-      <div class="photo open" data-u="${esc(d.u)}">${img(d.i)}</div>
-      <div class="body">
-        <div class="brand">${esc(d.b)}</div>
-        <div class="title open" data-u="${esc(d.u)}">${esc(d.t)}</div>
-        <div class="price"><span class="sp">₹${inr(d.p)}</span>
-          ${d.m > d.p ? `<span class="mrp">₹${inr(d.m)}</span><span class="off">${d.o}% OFF</span>` : ""}</div>
-        <div class="meta">
-          ${d.s != null ? `<span class="chip score">Score ${d.s}</span>` : ""}
-          ${d.h ? `<span class="chip hot">🔥 Trending</span>` : ""}
-          ${d.r && d.rc >= 5 ? `<span class="chip">${d.r}★ · ${inr(d.rc)}</span>` : ""}
-          <span class="chip">${esc(d.st)}</span><span class="chip">${esc(d.c)}</span>
-        </div>
-      </div>
-      <button class="x" style="${on ? "background:var(--good);color:#fff;font-size:13px;width:auto;padding:0 12px;border-radius:17px"
-        : "background:rgba(15,157,88,.14);color:var(--good);font-size:22px"}">${on ? "✓" : "+"}</button>
-    </article>`;
-}
-
-function matches(d, store, type) {
-  const t = TYPES.find(x => x[0] === type)[1];
-  const q = view.q.trim().toLowerCase();
-  return (store === "All" || d.st === store) && (!t || t(d.g))
-    && (!q || `${d.b} ${d.t} ${d.c}`.toLowerCase().includes(q));
-}
-
-function renderFilters() {
-  const count = st => all.filter(d => matches(d, st, view.type)).length;
-  const typeCount = ty => all.filter(d => matches(d, view.store, ty)).length;
-  document.getElementById("filters").innerHTML = `
-    <div class="bar">${["All", ...STORES].map(st => `<button class="f${view.store === st ? " on" : ""}" data-store="${esc(st)}">${esc(st)} <small>${count(st)}</small></button>`).join("")}</div>
-    <div class="bar">${TYPES.map(([ty]) => typeCount(ty) || ty === "All" ? `<button class="f${view.type === ty ? " on" : ""}" data-type="${esc(ty)}">${esc(ty)} <small>${typeCount(ty)}</small></button>` : "").join("")}</div>
-    <div class="tools"><input id="q" type="search" placeholder="Search brand or product" value="${esc(view.q)}">
-      <select id="sort"><option value="score">Best score</option><option value="off">Biggest discount</option>
-        <option value="low">Lowest price</option><option value="rated">Most rated</option></select></div>`;
-  document.getElementById("sort").value = view.sort;
-}
-
-function renderBrowse() {
-  imgCount = 0;
-  const list = all.filter(d => matches(d, view.store, view.type)).sort(SORTS[view.sort]);
-  document.getElementById("list").innerHTML = list.length
-    ? list.slice(0, view.shown).map(browseCard).join("")
-      + (list.length > view.shown ? `<button class="more" id="more">Show more (${list.length - view.shown} left)</button>` : "")
-    : `<div class="error">No deals here right now.</div>`;
-  document.getElementById("sub").textContent = picked.length
-    ? `${picked.length} picked · tap ✓ to unpick · up to ${MAX_PICKS}`
-    : `${list.length} deals · tap + to pick, then Make list`;
-  const label = picked.length ? `Make list · ${picked.length} deal${picked.length > 1 ? "s" : ""}` : "Pick deals with +";
-  const btn = document.getElementById("done");
-  btn.textContent = label; btn.disabled = !picked.length;
-  if (inTelegram) {
-    tg.MainButton.setText(label);
-    picked.length ? tg.MainButton.enable() : tg.MainButton.disable();
-    tg.MainButton.show();
-  }
-}
-
-let sent = false;
-function sendPicks() {
-  if (!picked.length || sent) return;
-  const pos = new Map(all.map((d, i) => [d.k, i]));
-  const code = picked.map(k => pos.get(k).toString(36).padStart(2, "0")).join("");
-  const link = `https://t.me/${meta.bot}?start=c${meta.at.toString(36)}_${code}`;
-  sent = true;
-  if (inTelegram) {
-    tg.MainButton.offClick(sendPicks);
-    tg.HapticFeedback && tg.HapticFeedback.notificationOccurred("success");
-    tg.openTelegramLink(link); tg.close();
-  } else location.href = link;
-}
-
-async function browse() {
-  document.getElementById("h1").textContent = "Check deals";
-  document.title = "Check deals";
-  document.getElementById("sub").textContent = "Loading deals…";
-  try {
-    const base = location.pathname.replace(/[^/]*$/, "");
-    const r = await fetch(`${base}deals.json?t=${Date.now()}`, {cache: "no-store"});
-    if (!r.ok) throw new Error(`HTTP ${r.status}`);
-    const j = await r.json();
-    all = j.d || [];
-    meta = {at: j.at, bot: j.bot};
-    const mins = Math.round((Date.now() / 1000 - j.at) / 60);
-    document.getElementById("h1").textContent = `Check deals`;
-    document.title = `Check deals · ${all.length}`;
-    if (j.at) document.getElementById("h1").insertAdjacentHTML("beforeend",
-      ` <span style="font-size:13px;font-weight:500;color:var(--hint)">· updated ${mins < 60 ? mins + " min" : Math.round(mins / 60) + " h"} ago</span>`);
-  } catch (e) {
-    document.getElementById("list").innerHTML = `<div class="error">Couldn't load the deals (${esc(e.message)}).<br>Try again in a minute.</div>`;
-    document.getElementById("sub").textContent = "";
+function review() {
+  let data, n;
+  try { data = loadReview(); n = data.n ?? data.d.length; }
+  catch (e) {
+    $("top").innerHTML = `<div class="titlebar"><div class="titles"><h1>Review deals</h1></div></div>`;
+    $("list").innerHTML = `<div class="empty"><div class="big">🤔</div><b>Couldn't read the deals</b>Tap 👀 Review deals again in the chat.<br><small>${esc(e.message)}</small></div>`;
+    setMain("Close", true, () => inTelegram ? tg.close() : history.back());
     return;
   }
-  renderFilters(); renderBrowse();
-  document.getElementById("filters").addEventListener("click", e => {
-    const f = e.target.closest(".f");
-    if (!f) return;
-    if (f.dataset.store) view.store = f.dataset.store; else view.type = f.dataset.type;
-    view.shown = PAGE;
-    renderFilters(); renderBrowse(); window.scrollTo(0, 0);
-  });
-  document.getElementById("filters").addEventListener("input", e => {
-    if (e.target.id === "q") { view.q = e.target.value; view.shown = PAGE; renderBrowse(); }
-  });
-  document.getElementById("filters").addEventListener("change", e => {
-    if (e.target.id === "sort") { view.sort = e.target.value; view.shown = PAGE; renderBrowse(); }
-  });
-  document.getElementById("list").addEventListener("click", e => {
-    if (e.target.id === "more") { view.shown += PAGE; renderBrowse(); return; }
-    const card = e.target.closest(".deal");
+  const removed = new Set(), added = [];    // added: spare positions, in the order tapped
+  let finished = false;
+
+  // Final order: the list as it was, each removed deal's place taken by the next added spare; extras at the end.
+  const finalOrder = () => {
+    const queue = [...added], out = [];
+    for (let i = 0; i < n; i++) {
+      if (!removed.has(i)) out.push(i);
+      else if (queue.length) out.push(queue.shift());
+    }
+    return out.concat(queue);
+  };
+
+  const toggle = i => {
+    if (i >= n) {
+      const at = added.indexOf(i);
+      at >= 0 ? added.splice(at, 1) : added.push(i);
+      toast(at >= 0 ? "Spare taken out" : "Swapped in ✓");
+    } else {
+      removed.has(i) ? removed.delete(i) : removed.add(i);
+      toast(removed.has(i) ? "Removed · Undo brings it back" : "Back in the list");
+    }
+    haptic("select");
+    render();
+  };
+
+  const mainCard = (d, i) => {
+    const off = removed.has(i);
+    return `<article class="card${off ? " removed" : ""}" data-i="${i}">
+      <div class="pic">${img(d.i, 240)}<span class="num">${String(i + 1).padStart(2, "0")}</span></div>
+      <div class="info">
+        <div class="brand">${esc(d.b)}</div><div class="name">${esc(d.t)}</div>
+        ${priceBlock(d)}
+        <div class="meta">${scoreTag(d.s)}${d.h ? "<span>🔥 Trending</span>" : ""}<span class="st">${storeDot(d.st)}${esc(d.st)} · ${esc(d.c)}</span></div>
+        <div class="tag">Removed</div>
+      </div>
+      <button class="x" data-act="toggle" aria-label="${off ? "Undo" : "Remove"}">${off ? "Undo" : "✕"}</button>
+    </article>`;
+  };
+  const spareCard = (d, i) => {
+    const on = added.includes(i);
+    return `<article class="card${on ? " picked" : ""}" data-i="${i}">
+      <div class="pic">${img(d.i, 320)}${d.m > d.p ? `<span class="badge">-${d.o}%</span>` : ""}${scoreTag(d.s)}
+        <button class="add${on ? " on" : ""}" data-act="toggle" aria-label="${on ? "Take out" : "Swap in"}">${on ? "✓" : "+"}</button></div>
+      <div class="info"><div class="brand">${esc(d.b)}</div><div class="name">${esc(d.t)}</div>${priceBlock(d)}${metaBlock(d)}</div>
+    </article>`;
+  };
+
+  function render() {
+    imgCount = 0;
+    const total = finalOrder().length;
+    const parts = [`${total} deal${total === 1 ? "" : "s"}`];
+    if (removed.size) parts.push(`${removed.size} removed`);
+    if (added.length) parts.push(`${added.length} swapped in`);
+    $("top").innerHTML = `<div class="titlebar"><div class="titles"><h1>Review deals</h1>
+      <div class="sub">${removed.size || added.length ? parts.join(" · ") : "Tap ✕ to drop a deal · tap a deal for details"}</div></div></div>`;
+    const spares = data.d.slice(n);
+    const scroll = $("list").querySelector(".carousel")?.scrollLeft || 0;
+    $("list").innerHTML = `<div class="rows">${data.d.slice(0, n).map(mainCard).join("")}</div>`
+      + (spares.length ? `<div class="section"><h2>Swap in better picks</h2><span>${spares.length} spares</span></div>
+         <div class="hint">Top-scored, well-rated deals. Tap + and it takes a removed deal's place.</div>
+         <div class="carousel">${spares.map((d, j) => spareCard(d, n + j)).join("")}</div>` : "");
+    const car = $("list").querySelector(".carousel");
+    if (car) car.scrollLeft = scroll;
+    $("list").querySelectorAll(".card").forEach(c => c.style.animation = rendered ? "none" : "");
+    rendered = true;
+    const label = !total ? "Remove all" : !removed.size && !added.length ? `Keep all ${total} deals` : `Keep ${total} deal${total > 1 ? "s" : ""}`;
+    setMain(label, total > 0, finish);
+  }
+  let rendered = false;
+
+  function finish() {
+    const keep = finalOrder();
+    if (!keep.length || finished) return;
+    finished = true;                                   // send the choice back only once
+    const link = `https://t.me/${data.bot}?start=r${data.id}_${keep.map(i => i.toString(36)).join("")}`;
+    haptic("success");
+    if (inTelegram) { tg.openTelegramLink(link); tg.close(); } else location.href = link;
+  }
+
+  $("list").addEventListener("click", e => {
+    const card = e.target.closest(".card[data-i]");
     if (!card) return;
-    if (e.target.closest(".x")) {
-      const k = card.dataset.k;
-      if (picked.includes(k)) picked.splice(picked.indexOf(k), 1);
-      else if (picked.length < MAX_PICKS) picked.push(k);
-      else { tg && tg.showAlert ? tg.showAlert(`Up to ${MAX_PICKS} deals per list.`) : alert(`Up to ${MAX_PICKS} deals per list.`); return; }
-      inTelegram && tg.HapticFeedback && tg.HapticFeedback.selectionChanged();
-      renderBrowse();
-    } else if (e.target.closest(".open")) {
-      const u = e.target.closest(".open").dataset.u;
-      inTelegram ? tg.openLink(u) : window.open(u, "_blank");
+    const i = +card.dataset.i, d = data.d[i];
+    if (e.target.closest('[data-act="toggle"]')) return toggle(i);
+    const spare = i >= n, on = spare ? added.includes(i) : !removed.has(i);
+    showDetail(d, spare ? {label: on ? "Take out" : "＋ Swap in", cls: on ? "danger" : "good", action: () => toggle(i)}
+                        : {label: on ? "✕ Remove" : "Bring back", cls: on ? "danger" : "primary", action: () => toggle(i)});
+  });
+  render();
+}
+
+// ================================================================= 🛍 Check deals
+// Every top deal the bot has (deals.json, uploaded by the bot during and after each scan).
+// Picks go back as "/start c<published at, base 36>_<positions in deals.json, 2 base-36 chars each>"
+// (works however the app was opened: menu button, Open App, a link).
+const STORES = ["Myntra", "Ajio", "Tata CLiQ", "Nykaa", "Nykaa Fashion"];
+const TYPES = [["All", null], ["Women", g => g === "Women"], ["Men", g => g === "Men"], ["Unisex", g => g === "Unisex"],
+               ["Kids", g => g === "Kids"], ["Tech", g => g === "Tech"], ["Beauty", g => g === "Beauty"]];
+const QUICK = [["s100", "🔥 Score 100", d => d.s >= 100], ["off70", "70%+ off", d => d.o >= 70],
+               ["u500", "Under ₹500", d => d.p < 500], ["rated", "★ Top rated", d => d.r >= 4.2 && d.rc >= 100],
+               ["hot", "Trending", d => d.h]];
+const SORTS = [["score", "Best deals", (a, b) => (b.s ?? 0) - (a.s ?? 0) || b.o - a.o],
+               ["off", "Biggest discount", (a, b) => b.o - a.o],
+               ["low", "Price: low to high", (a, b) => a.p - b.p],
+               ["high", "Price: high to low", (a, b) => b.p - a.p],
+               ["rated", "Most rated", (a, b) => b.rc - a.rc]];
+const MAX_PICKS = 28, PAGE = 30;     // 28: Telegram's start links hold 64 characters
+
+function browse() {
+  const saved = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) {} return v; };
+  const view = {store: "All", type: "All", quick: new Set(), sort: "score", q: "", layout: saved("layout") === "rows" ? "rows" : "grid", shown: PAGE};
+  let all = [], meta = {}, picked = [], sent = false, observer;
+  const byKey = new Map();
+
+  $("top").innerHTML = `
+    <div class="titlebar">
+      <div class="titles"><h1>Deals</h1><div class="sub" id="sub">Loading deals…</div></div>
+      <button class="iconbtn" id="sortbtn" aria-label="Sort">${ICON.sort}</button>
+      <button class="iconbtn" id="layoutbtn" aria-label="Change layout">${view.layout === "grid" ? ICON.rows : ICON.grid}</button>
+    </div>
+    <label class="search" id="searchbox">${ICON.search}<input id="q" type="search" placeholder="Search brand or product" autocomplete="off" enterkeyhint="search"><button class="clear" id="qclear" aria-label="Clear search">✕</button></label>
+    <div class="chips" id="stores"></div>
+    <div class="chips" id="types"></div>`;
+
+  const quickFn = k => QUICK.find(x => x[0] === k)[2];
+  const matches = (d, s = view.store, t = view.type) => {
+    const tf = TYPES.find(x => x[0] === t)[1];
+    const q = view.q.trim().toLowerCase();
+    return (s === "All" || d.st === s) && (!tf || tf(d.g))
+      && [...view.quick].every(k => quickFn(k)(d))
+      && (!q || `${d.b} ${d.t} ${d.c} ${d.st}`.toLowerCase().includes(q));
+  };
+
+  function chips() {
+    $("stores").innerHTML = ["All", ...STORES].map(s => {
+      const c = all.filter(d => matches(d, s)).length;
+      if (s !== "All" && !c && view.store !== s) return "";
+      return `<button class="chip${view.store === s ? " on" : ""}" data-store="${esc(s)}">${s !== "All" ? `<span class="dot" style="background:${STORE_COLOR[s]}"></span>` : ""}${esc(s === "All" ? "All stores" : s)} <small>${c}</small></button>`;
+    }).join("");
+    const types = TYPES.map(([t]) => {
+      const c = all.filter(d => matches(d, view.store, t)).length;
+      return c || t === "All" || view.type === t ? `<button class="chip${view.type === t ? " on" : ""}" data-type="${esc(t)}">${esc(t)} <small>${c}</small></button>` : "";
+    }).join("");
+    const quick = QUICK.filter(([k, , f]) => view.quick.has(k) || all.some(f))
+      .map(([k, label]) => `<button class="chip ghost${view.quick.has(k) ? " on" : ""}" data-quick="${k}">${label}</button>`).join("");
+    $("types").innerHTML = types + `<span class="sep"></span>` + quick;
+  }
+
+  const pickBtn = (d, on) => `<button class="add${on ? " on" : ""}" data-act="pick" aria-label="${on ? "Unpick" : "Pick"}">${on ? picked.indexOf(d.k) + 1 : "+"}</button>`;
+  const card = d => {
+    const on = picked.includes(d.k), grid = view.layout === "grid";
+    return `<article class="card${on ? " picked" : ""}" data-k="${esc(d.k)}">
+      <div class="pic">${img(d.i, grid ? 400 : 240)}
+        ${d.m > d.p ? `<span class="badge">-${d.o}%</span>` : ""}
+        ${grid ? scoreTag(d.s) + (d.h ? `<span class="hot">🔥 Trending</span>` : "") + pickBtn(d, on) : ""}
+      </div>
+      <div class="info">
+        <div class="brand">${esc(d.b)}</div><div class="name">${esc(d.t)}</div>
+        ${priceBlock(d)}
+        ${grid ? metaBlock(d) : metaBlock(d, scoreTag(d.s) + (d.h ? "<span>🔥</span>" : ""))}
+      </div>
+      ${grid ? "" : pickBtn(d, on)}
+    </article>`;
+  };
+
+  function renderList(reset = true) {
+    if (reset) { view.shown = PAGE; window.scrollTo({top: 0}); }
+    imgCount = 0;
+    const sortFn = SORTS.find(s => s[0] === view.sort)[2];
+    const list = all.filter(d => matches(d)).sort(sortFn);
+    const filtered = view.store !== "All" || view.type !== "All" || view.quick.size || view.q;
+    $("list").innerHTML = list.length
+      ? `<div class="count"><span>${list.length} deal${list.length === 1 ? "" : "s"} · ${SORTS.find(s => s[0] === view.sort)[1].toLowerCase()}</span>${filtered ? `<button id="reset">Clear filters</button>` : ""}</div>
+         <div class="${view.layout}">${list.slice(0, view.shown).map(card).join("")}</div>
+         ${list.length > view.shown ? `<div id="more" style="height:1px"></div>` : ""}`
+      : `<div class="empty"><div class="big">🔍</div><b>No deals match</b>Try another store, type or search.<br><button id="reset">Clear filters</button></div>`;
+    if (!reset) $("list").querySelectorAll(".card").forEach((c, i) => { if (i < view.shown - PAGE) c.style.animation = "none"; });
+    observer && observer.disconnect();
+    const more = $("more");
+    if (more) {
+      observer = new IntersectionObserver(es => { if (es[0].isIntersecting) { view.shown += PAGE; renderList(false); } }, {rootMargin: "800px"});
+      observer.observe(more);
+    }
+  }
+
+  function refreshCards() {           // re-draw picked state in place (keeps scroll position and loaded photos)
+    $("list").querySelectorAll(".card[data-k]").forEach(el => {
+      const k = el.dataset.k, on = picked.includes(k);
+      el.classList.toggle("picked", on);
+      const b = el.querySelector(".add");
+      if (b) { b.classList.toggle("on", on); b.textContent = on ? picked.indexOf(k) + 1 : "+"; b.setAttribute("aria-label", on ? "Unpick" : "Pick"); }
+    });
+  }
+
+  function tray() {
+    const t = $("tray");
+    if (!picked.length) { t.classList.remove("show"); return; }
+    const shown = picked.slice(-4).map(k => byKey.get(k));
+    t.innerHTML = `<div class="stack">${shown.map(d => d.i ? `<img src="${esc(thumb(d.i, 120))}" alt="">` : `<span>•</span>`).join("")}${picked.length > 4 ? `<span>+${picked.length - 4}</span>` : ""}</div>
+      <div class="traytext">${picked.length} picked<small>${picked.length >= MAX_PICKS ? "List is full" : "Tap to see or reorder"}</small></div>
+      <button class="pill" id="trayview">View</button>`;
+    t.classList.add("show");
+  }
+
+  function updateMain() {
+    setMain(picked.length ? `Make list · ${picked.length} deal${picked.length > 1 ? "s" : ""}` : "Pick deals with +", picked.length > 0, sendPicks);
+    tray();
+  }
+
+  function togglePick(k) {
+    const at = picked.indexOf(k);
+    if (at >= 0) { picked.splice(at, 1); haptic("select"); toast(`Removed · ${picked.length} picked`); }
+    else if (picked.length >= MAX_PICKS) { haptic("warning"); toast(`Up to ${MAX_PICKS} deals per list`); return; }
+    else { picked.push(k); haptic("light"); toast(`Added · ${picked.length} picked`); }
+    refreshCards();
+    updateMain();
+  }
+
+  function showPicked() {
+    if (!picked.length) return closeSheet();
+    openSheet(`<h4>Your picks · ${picked.length}</h4>
+      <div class="rows" id="pickedlist">${picked.map((k, i) => {
+        const d = byKey.get(k);
+        return `<article class="card" data-k="${esc(k)}" style="animation:none">
+          <div class="pic">${img(d.i, 240)}<span class="num">${i + 1}</span></div>
+          <div class="info"><div class="brand">${esc(d.b)}</div><div class="name">${esc(d.t)}</div>${priceBlock(d)}
+            <div class="meta"><button class="pill" data-act="up" ${i ? "" : "disabled style='opacity:.35'"}>↑ Up</button>${metaBlock(d).replace(/^<div class="meta">|<\/div>$/g, "")}</div></div>
+          <button class="x" data-act="unpick" aria-label="Remove">✕</button></article>`;
+      }).join("")}</div>
+      <div class="actions"><button class="danger" data-a="clear">Clear all</button><button class="primary" data-a="make">Make list · ${picked.length}</button></div>`, panel => {
+      panel.querySelector('[data-a="clear"]').onclick = () => { picked = []; refreshCards(); updateMain(); closeSheet(); toast("Cleared"); };
+      panel.querySelector('[data-a="make"]').onclick = () => { closeSheet(); sendPicks(); };
+      panel.querySelector("#pickedlist").onclick = e => {
+        const c = e.target.closest(".card"); if (!c) return;
+        const k = c.dataset.k, at = picked.indexOf(k);
+        if (e.target.closest('[data-act="unpick"]')) { togglePick(k); showPicked(); }
+        else if (e.target.closest('[data-act="up"]')) { if (at > 0) { [picked[at - 1], picked[at]] = [picked[at], picked[at - 1]]; haptic("select"); refreshCards(); updateMain(); showPicked(); } }
+        else openProduct(byKey.get(k).u);
+      };
+    });
+  }
+
+  function showSort() {
+    openSheet(`<h4>Sort by</h4>${SORTS.map(([k, label]) => `<button class="opt" data-sort="${k}">${label}${view.sort === k ? '<span class="tick">✓</span>' : ""}</button>`).join("")}`,
+      panel => panel.onclick = e => {
+        const o = e.target.closest("[data-sort]"); if (!o) return;
+        view.sort = o.dataset.sort; haptic("select"); closeSheet(); renderList();
+      });
+  }
+
+  function sendPicks() {
+    if (!picked.length || sent) return;
+    const pos = new Map(all.map((d, i) => [d.k, i]));
+    const code = picked.map(k => pos.get(k).toString(36).padStart(2, "0")).join("");
+    const link = `https://t.me/${meta.bot}?start=c${meta.at.toString(36)}_${code}`;
+    sent = true;
+    haptic("success");
+    if (inTelegram) { tg.openTelegramLink(link); tg.close(); } else location.href = link;
+  }
+
+  const ago = () => {
+    const mins = Math.max(0, Math.round((Date.now() / 1000 - meta.at) / 60));
+    return mins < 1 ? "just now" : mins < 60 ? `${mins} min ago` : `${Math.round(mins / 60)} h ago`;
+  };
+  const subline = () => { $("sub").innerHTML = `<span class="live"></span>${all.length} deals · updated ${ago()}`; };
+
+  async function start() {
+    $("sub").textContent = "Loading deals…";
+    $("list").innerHTML = skeleton(view.layout === "grid");
+    setMain("Pick deals with +", false, null);
+    try {
+      const base = location.pathname.replace(/[^/]*$/, "");
+      const r = await fetch(`${base}deals.json?t=${Date.now()}`, {cache: "no-store"});
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      const j = await r.json();
+      all = j.d || []; meta = {at: j.at, bot: j.bot};
+      all.forEach(d => byKey.set(d.k, d));
+    } catch (e) {
+      $("sub").textContent = "Couldn't load";
+      $("list").innerHTML = `<div class="empty"><div class="big">📡</div><b>Couldn't load the deals</b>Check the connection and try again.<br><button id="retry">Try again</button><br><small>${esc(e.message)}</small></div>`;
+      $("retry").onclick = start;
+      return;
+    }
+    subline(); setInterval(subline, 60000);
+    chips(); renderList(); updateMain();
+  }
+
+  // ---------- events
+  $("top").addEventListener("click", e => {
+    const c = e.target.closest("[data-store],[data-type],[data-quick]");
+    if (c) {
+      if (c.dataset.store) view.store = c.dataset.store;
+      else if (c.dataset.type) view.type = c.dataset.type;
+      else view.quick.has(c.dataset.quick) ? view.quick.delete(c.dataset.quick) : view.quick.add(c.dataset.quick);
+      haptic("select"); chips(); renderList();
+      return;
+    }
+    if (e.target.closest("#sortbtn")) return showSort();
+    if (e.target.closest("#layoutbtn")) {
+      view.layout = view.layout === "grid" ? "rows" : "grid"; saved("layout", view.layout);
+      $("layoutbtn").innerHTML = view.layout === "grid" ? ICON.rows : ICON.grid;
+      haptic("select"); renderList(false);
+      return;
+    }
+    if (e.target.closest("#qclear")) {
+      e.preventDefault(); $("q").value = ""; view.q = ""; $("searchbox").classList.remove("has"); chips(); renderList();
     }
   });
-  document.getElementById("done").addEventListener("click", sendPicks);
-  if (inTelegram) tg.MainButton.onClick(sendPicks);
+  let qTimer;
+  $("top").addEventListener("input", e => {
+    if (e.target.id !== "q") return;
+    $("searchbox").classList.toggle("has", !!e.target.value);
+    clearTimeout(qTimer);
+    qTimer = setTimeout(() => { view.q = e.target.value; chips(); renderList(); }, 180);
+  });
+  $("top").addEventListener("keydown", e => { if (e.target.id === "q" && e.key === "Enter") e.target.blur(); });
+  $("list").addEventListener("click", e => {
+    if (e.target.closest("#reset")) {
+      view.store = "All"; view.type = "All"; view.quick.clear(); view.q = "";
+      $("q").value = ""; $("searchbox").classList.remove("has");
+      chips(); renderList(); return;
+    }
+    const c = e.target.closest(".card[data-k]");
+    if (!c) return;
+    const k = c.dataset.k;
+    if (e.target.closest('[data-act="pick"]')) return togglePick(k);
+    const on = picked.includes(k);
+    showDetail(byKey.get(k), {label: on ? "✓ Picked · remove" : "＋ Pick this deal", cls: on ? "danger" : "good", action: () => togglePick(k)});
+  });
+  $("tray").addEventListener("click", showPicked);
+
+  start();
 }
-if (BROWSE) browse();
+
+BROWSE ? browse() : review();
 </script>
 </body>
 </html>
