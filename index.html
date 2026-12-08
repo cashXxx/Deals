@@ -342,6 +342,7 @@
     -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); }
   .tg footer { display: none; }   /* inside Telegram the native main button is used */
 
+
   /* ============ bottom sheet ============ */
   .sheet { position: fixed; inset: 0; z-index: 20; pointer-events: none; }
   .sheet .scrim { position: absolute; inset: 0; background: rgba(10,10,25,.28); opacity: 0; transition: opacity .3s;
@@ -386,6 +387,63 @@
 
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+  }
+  /* ============ wide screens (Telegram Desktop full screen, a browser): a website layout ============ */
+  @media (min-width: 760px) {
+    :root { --page: min(1240px, calc(100vw - 56px)); --page-left: calc((100vw - var(--page)) / 2); }
+    html, body { font-size: 15.5px; }
+    /* top bar: title · search · buttons on one line, the filter chips wrap below */
+    header { top: 16px; left: var(--page-left); width: var(--page); padding: 16px 20px 14px; border-radius: 24px;
+      display: grid; grid-template-columns: auto minmax(260px, 520px) 1fr auto auto auto; column-gap: 12px; align-items: center; }
+    .titlebar { display: contents; }
+    .titles { grid-column: 1; grid-row: 1; padding-right: 14px; }
+    header > .search { grid-column: 2; grid-row: 1; margin-top: 0; }
+    .titlebar > .iconbtn:nth-of-type(1) { grid-column: 4; grid-row: 1; }
+    .titlebar > .iconbtn:nth-of-type(2) { grid-column: 5; grid-row: 1; }
+    .titlebar > .iconbtn:nth-of-type(3) { grid-column: 6; grid-row: 1; }
+    header > .chips { grid-column: 1 / -1; flex-wrap: wrap; overflow: visible; margin: 12px 0 0; padding: 0; gap: 8px; }
+    header > .pm { grid-column: auto; }
+    .chip { cursor: pointer; }
+    .chip:hover:not(.on) { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
+    .iconbtn:hover { background: color-mix(in srgb, var(--accent) 18%, var(--soft)); }
+    header.compact { left: var(--page-left); }
+
+    /* the deals: a centred page, many columns */
+    main { width: var(--page); margin: 0 auto; padding-left: 0; padding-right: 0;
+      padding-top: calc(var(--head-h, 140px) + 34px); padding-bottom: 130px; }
+    .grid { grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 18px; }
+    .rows { display: grid; grid-template-columns: repeat(auto-fill, minmax(440px, 1fr)); gap: 14px; }
+    .rows .pic { flex-basis: 120px; height: 160px; }
+    .card { transition: transform .35s var(--spring), box-shadow .3s, opacity .25s; }
+    .card:hover { transform: translateY(-4px); box-shadow: 0 14px 34px rgba(0,0,0,.28); }
+    .card:hover .pic img.ok { transform: scale(1.04); }
+    .brand { font-size: 15px; } .name { font-size: 13px; }
+    .count { margin: 6px 2px 14px; font-size: 13.5px; }
+    .spothead { margin: 4px 2px 12px; } .spothead h2 { font-size: 22px; }
+    .spotlight { margin: 0 0 26px; padding: 2px 0 12px; gap: 18px; }
+    .card.spot { flex: 0 0 calc((100% - 54px) / 4); max-width: none; }
+    .dotsbar { display: none; }
+    .carousel { margin: 0; padding: 2px 0 10px; } .carousel .card { flex-basis: 200px; }
+
+    /* picks bar and the page's own button: centred, not full width */
+    #tray { left: calc(50% - 280px); right: auto; width: 560px; }
+    footer { left: calc(50% - 280px); right: auto; width: 560px; }
+
+    /* sheets open as centred windows */
+    .sheet .panel { left: 50%; right: auto; top: 50%; bottom: auto; width: min(560px, calc(100vw - 48px)); max-height: 84vh;
+      border-radius: 26px; padding: 8px 22px 22px; transform: translate(-50%, -46%) scale(.96); opacity: 0;
+      transition: transform .4s var(--spring), opacity .2s; }
+    .sheet.open .panel { transform: translate(-50%, -50%); opacity: 1; }
+    .sheet .grab { display: none; }
+    .sheet .panel:has(.detail) { width: min(860px, calc(100vw - 48px)); }
+    .detail { display: grid; grid-template-columns: minmax(260px, 380px) 1fr; column-gap: 28px; align-items: start; padding-top: 14px; }
+    .detail .hero { grid-row: 1 / span 6; max-height: 70vh; width: 100%; }
+    .detail h3 { margin-top: 4px; }
+    .opt:hover { color: var(--accent); }
+    .gaps { grid-template-columns: repeat(5, 1fr); }
+  }
+  @media (min-width: 1500px) {
+    .grid { grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); }
   }
 </style>
 </head>
@@ -956,7 +1014,8 @@ function browse() {
     Object.assign(f.style, {left: r.left + "px", top: r.top + "px", width: r.width + "px", height: r.height + "px"});
     document.body.appendChild(f);
     const trayBottom = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--tray-bottom")) || 0;
-    const tx = 28 - (r.left + r.width / 2), ty = innerHeight - trayBottom - 38 - (r.top + r.height / 2);
+    const trayLeft = $("tray").getBoundingClientRect().left || 10;          // centred on wide screens
+    const tx = trayLeft + 18 - (r.left + r.width / 2), ty = innerHeight - trayBottom - 38 - (r.top + r.height / 2);
     const s = 36 / Math.max(r.width, r.height);
     f.animate([
       {transform: "translate(0,0) scale(1)", opacity: 1, borderRadius: "14px"},
