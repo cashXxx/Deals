@@ -185,6 +185,30 @@
     background-size: 250% 100%; animation: shine 3.2s linear infinite; text-shadow: 0 1px 1px rgba(0,0,0,.18); }
   @keyframes shine { from { background-position: 100% 0; } to { background-position: -150% 0; } }
   .pic .score { position: absolute; left: 8px; bottom: 8px; box-shadow: 0 2px 8px rgba(0,0,0,.25); }
+  .tags { position: absolute; left: 8px; top: 8px; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; z-index: 1; }
+  .tags .badge { position: static; }
+  .rows .tags { left: 6px; top: 6px; }
+  .newtag, .ptag { padding: 3px 8px; border-radius: 9px; font-size: 11px; font-weight: 850; color: #fff; letter-spacing: .3px;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.35), 0 2px 8px rgba(0,0,0,.18); white-space: nowrap; }
+  .newtag { background: linear-gradient(135deg, #f43f5e, #f97316); animation: pop .5s var(--spring); }
+  .ptag { background: rgba(30,27,75,.78); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+  .ptag.sched { background: rgba(91,91,240,.88); }
+  .card.done:not(.picked) .pic img.ok { filter: grayscale(.55); opacity: .7; }
+  .card.done:not(.picked) .info { opacity: .62; }
+  #fresh { position: fixed; left: 50%; top: calc(var(--head-h, 120px) + 12px); z-index: 7; transform: translate(-50%, -30px) scale(.9);
+    opacity: 0; pointer-events: none; padding: 9px 16px; border-radius: 999px; font-size: 13.5px; font-weight: 800;
+    color: var(--accent-text); background: linear-gradient(135deg, var(--accent), color-mix(in srgb, var(--accent) 70%, #ff3f6c));
+    box-shadow: 0 10px 26px color-mix(in srgb, var(--accent) 45%, transparent); transition: transform .45s var(--spring), opacity .25s; white-space: nowrap; }
+  #fresh.show { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
+  .iconbtn.spin svg { animation: spin .8s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .opt small { display: block; color: var(--hint); font-size: 12.5px; font-weight: 500; margin-top: 2px; }
+  .opt .go { color: var(--hint); font-size: 18px; }
+  .gaps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 4px; }
+  .gaps button { height: 46px; border-radius: 14px; background: var(--soft); font-weight: 800; font-size: 14.5px;
+    border: .5px solid var(--glass-border); transition: transform .35s var(--spring); }
+  .gaps button:active { transform: scale(.92); }
+  .sheet .note { color: var(--hint); font-size: 12.5px; margin: 12px 2px 0; }
   .hot { position: absolute; right: 8px; bottom: 8px; padding: 2px 8px; border-radius: 8px; font-size: 11px;
     font-weight: 750; background: rgba(0,0,0,.4); color: #fff; -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
   .add { position: absolute; right: 8px; top: 8px; width: 36px; height: 36px; border-radius: 50%;
@@ -531,6 +555,7 @@ function skeleton(grid) {
 }
 
 const ICON = {
+  refresh: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg>`,
   search: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>`,
   grid: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><rect x="13.5" y="13.5" width="7" height="7" rx="2"/></svg>`,
   rows: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3.5" y="4" width="6" height="6" rx="1.5"/><rect x="3.5" y="14" width="6" height="6" rx="1.5"/><path d="M13 6h8M13 9h5M13 16h8M13 19h5"/></svg>`,
@@ -660,12 +685,15 @@ function review() {
 
 // ================================================================= 🛍 Check deals
 // Every top deal the bot has (deals.json, uploaded by the bot during and after each scan).
-// Picks go back as "/start c<published at, base 36>_<positions in deals.json, 2 base-36 chars each>"
+// Picks go back as "/start <how><published at, base 36>_<positions in deals.json, 2 base-36 chars each>",
+// how: c = make a list · p = posts here (auto links) · s<gap index> = 🗓 schedule directly to the channel
 // (works however the app was opened: menu button, Open App, a link).
 const STORES = ["Myntra", "Ajio", "Tata CLiQ", "Nykaa", "Nykaa Fashion"];
 const TYPES = [["All", null], ["Women", g => g === "Women"], ["Men", g => g === "Men"], ["Unisex", g => g === "Unisex"],
                ["Kids", g => g === "Kids"], ["Tech", g => g === "Tech"], ["Beauty", g => g === "Beauty"]];
-const QUICK = [["s100", "🔥 Score 100", d => d.s >= 100], ["off70", "70%+ off", d => d.o >= 70],
+let NEWK = new Set();                 // deals that weren't there the last time this app was open (or before ↻ refresh)
+const QUICK = [["new", "✨ New", d => NEWK.has(d.k)], ["fresh", "Hide posted", d => !d.ps],
+               ["s100", "🔥 Score 100", d => d.s >= 100], ["off70", "70%+ off", d => d.o >= 70],
                ["u500", "Under ₹500", d => d.p < 500], ["rated", "★ Top rated", d => d.r >= 4.2 && d.rc >= 100],
                ["hot", "Trending", d => d.h]];
 const SORTS = [["score", "Best deals", (a, b) => (b.s ?? 0) - (a.s ?? 0) || b.o - a.o],
@@ -673,7 +701,8 @@ const SORTS = [["score", "Best deals", (a, b) => (b.s ?? 0) - (a.s ?? 0) || b.o 
                ["low", "Price: low to high", (a, b) => a.p - b.p],
                ["high", "Price: high to low", (a, b) => b.p - a.p],
                ["rated", "Most rated", (a, b) => b.rc - a.rc]];
-const MAX_PICKS = 28, PAGE = 30;     // 28: Telegram's start links hold 64 characters
+const MAX_PICKS = 27, PAGE = 30;     // 27: Telegram's start links hold 64 characters (s<gap><time>_<2 per deal>)
+const POLL_SECS = 90;                // how often to look for a newer deals.json
 
 function browse() {
   const saved = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) {} return v; };
@@ -684,12 +713,16 @@ function browse() {
   $("top").innerHTML = `
     <div class="titlebar">
       <div class="titles"><h1>Deals</h1><div class="sub" id="sub">Loading deals…</div></div>
+      <button class="iconbtn" id="refreshbtn" aria-label="Refresh">${ICON.refresh}</button>
       <button class="iconbtn" id="sortbtn" aria-label="Sort">${ICON.sort}</button>
       <button class="iconbtn" id="layoutbtn" aria-label="Change layout">${view.layout === "grid" ? ICON.rows : ICON.grid}</button>
     </div>
     <label class="search" id="searchbox">${ICON.search}<input id="q" type="search" placeholder="Search brand or product" autocomplete="off" enterkeyhint="search"><button class="clear" id="qclear" aria-label="Clear search">✕</button></label>
     <div class="chips" id="stores"></div>
     <div class="chips" id="types"></div>`;
+  const freshPill = document.createElement("button");
+  freshPill.id = "fresh";
+  document.body.appendChild(freshPill);
 
   const quickFn = k => QUICK.find(x => x[0] === k)[2];
   const matches = (d, s = view.store, t = view.type) => {
@@ -710,17 +743,26 @@ function browse() {
       const c = all.filter(d => matches(d, view.store, t)).length;
       return c || t === "All" || view.type === t ? `<button class="chip${view.type === t ? " on" : ""}" data-type="${esc(t)}">${esc(t)} <small>${c}</small></button>` : "";
     }).join("");
-    const quick = QUICK.filter(([k, , f]) => view.quick.has(k) || all.some(f))
+    const quick = QUICK.filter(([k, , f]) => view.quick.has(k) || (k === "fresh" ? all.some(d => d.ps) : all.some(f)))
       .map(([k, label]) => `<button class="chip ghost${view.quick.has(k) ? " on" : ""}" data-quick="${k}">${label}</button>`).join("");
     $("types").innerHTML = types + `<span class="sep"></span>` + quick;
   }
 
   const pickBtn = (d, on) => `<button class="add${on ? " on" : ""}" data-act="pick" aria-label="${on ? "Unpick" : "Pick"}">${on ? picked.indexOf(d.k) + 1 : "+"}</button>`;
+  const when = t => {                   // unix -> "3:30 PM" today, "Tue 3:30 PM" otherwise
+    const x = new Date(t * 1000), today = new Date().toDateString() === x.toDateString();
+    return (today ? "" : x.toLocaleDateString("en-IN", {weekday: "short"}) + " ") + x.toLocaleTimeString("en-IN", {hour: "numeric", minute: "2-digit"});
+  };
+  const daysAgo = t => { const d = Math.floor((Date.now() / 1000 - t) / 86400); return d < 1 ? "today" : d === 1 ? "yesterday" : `${d}d ago`; };
+  const postedTag = d => !d.ps ? "" : d.ps[0] === "sched"
+    ? (d.ps[1] > Date.now() / 1000 ? `<span class="ptag sched">🗓 ${when(d.ps[1])}</span>` : `<span class="ptag sched">✓ Posted ${daysAgo(d.ps[1])}</span>`)
+    : `<span class="ptag">📸 Made ${daysAgo(d.ps[1])}</span>`;
+  const tags = d => `<div class="tags">${d.m > d.p ? `<span class="badge">-${d.o}%</span>` : ""}${NEWK.has(d.k) ? `<span class="newtag">NEW</span>` : ""}${postedTag(d)}</div>`;
   const card = d => {
     const on = picked.includes(d.k), grid = view.layout === "grid";
-    return `<article class="card${on ? " picked" : ""}" data-k="${esc(d.k)}">
+    return `<article class="card${on ? " picked" : ""}${d.ps ? " done" : ""}" data-k="${esc(d.k)}">
       <div class="pic">${img(d.i, grid ? 400 : 240)}
-        ${d.m > d.p ? `<span class="badge">-${d.o}%</span>` : ""}
+        ${tags(d)}
         ${grid ? scoreTag(d.s) + (d.h ? `<span class="hot">🔥 Trending</span>` : "") + pickBtn(d, on) : ""}
       </div>
       <div class="info">
@@ -825,7 +867,7 @@ function browse() {
   }
 
   function updateMain() {
-    setMain(picked.length ? `Make list · ${picked.length} deal${picked.length > 1 ? "s" : ""}` : "Pick deals with +", picked.length > 0, sendPicks);
+    setMain(picked.length ? `Continue · ${picked.length} deal${picked.length > 1 ? "s" : ""}` : "Pick deals with +", picked.length > 0, chooseAction);
     tray();
   }
 
@@ -871,9 +913,9 @@ function browse() {
             <div class="meta"><button class="pill" data-act="up" ${i ? "" : "disabled style='opacity:.35'"}>↑ Up</button>${metaBlock(d).replace(/^<div class="meta">|<\/div>$/g, "")}</div></div>
           <button class="x" data-act="unpick" aria-label="Remove">✕</button></article>`;
       }).join("")}</div>
-      <div class="actions"><button class="danger" data-a="clear">Clear all</button><button class="primary" data-a="make">Make list · ${picked.length}</button></div>`, panel => {
+      <div class="actions"><button class="danger" data-a="clear">Clear all</button><button class="primary" data-a="make">Continue · ${picked.length}</button></div>`, panel => {
       panel.querySelector('[data-a="clear"]').onclick = () => { picked = []; refreshCards(); updateMain(); closeSheet(); toast("Cleared"); };
-      panel.querySelector('[data-a="make"]').onclick = () => { closeSheet(); sendPicks(); };
+      panel.querySelector('[data-a="make"]').onclick = () => chooseAction();
       panel.querySelector("#pickedlist").onclick = e => {
         const c = e.target.closest(".card"); if (!c) return;
         const k = c.dataset.k, at = picked.indexOf(k);
@@ -892,11 +934,39 @@ function browse() {
       });
   }
 
-  function sendPicks() {
+  // After picking: 📋 a list (as before), 💬 posts here, or 🗓 straight to the channel's schedule.
+  function chooseAction() {
+    if (!picked.length) return;
+    const n = picked.length, already = picked.filter(k => byKey.get(k)?.ps).length;
+    const sch = meta.sch;
+    openSheet(`<h4>${n} deal${n > 1 ? "s" : ""} · what next?</h4>
+      <button class="opt" data-how="c"><span>📋 Make a list<small>The list in the chat, with 👀 Review and both post buttons</small></span><span class="go">›</span></button>
+      <button class="opt" data-how="p"><span>💬 Create posts here<small>Auto buy links · the posts arrive in the chat</small></span><span class="go">›</span></button>
+      ${sch ? `<button class="opt" data-how="s"><span>🗓 Schedule directly<small>Auto buy links · scheduled to ${esc(sch.ch)}, nothing sent in the chat</small></span><span class="go">›</span></button>` : ""}
+      ${already ? `<div class="note">⚠️ ${already} of these ${already > 1 ? "were" : "was"} already posted or scheduled.</div>` : ""}`,
+      panel => panel.onclick = e => {
+        const o = e.target.closest("[data-how]"); if (!o) return;
+        haptic("select");
+        if (o.dataset.how === "s") chooseGap(); else { closeSheet(); sendPicks(o.dataset.how); }
+      });
+  }
+
+  function chooseGap() {
+    const gaps = meta.sch.gaps, label = m => m < 60 ? `${m} min` : m % 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${m / 60} h`;
+    openSheet(`<h4>🗓 Gap between posts</h4>
+      <div class="gaps">${gaps.map((m, i) => `<button data-gap="${i}">${label(m)}</button>`).join("")}</div>
+      <div class="note">You'll see the exact times in the chat and confirm with ✅ Schedule. For another gap, choose 📋 Make a list and type it there.</div>`,
+      panel => panel.onclick = e => {
+        const g = e.target.closest("[data-gap]"); if (!g) return;
+        closeSheet(); sendPicks("s" + Number(g.dataset.gap).toString(36));
+      });
+  }
+
+  function sendPicks(how = "c") {
     if (!picked.length || sent) return;
     const pos = new Map(all.map((d, i) => [d.k, i]));
     const code = picked.map(k => pos.get(k).toString(36).padStart(2, "0")).join("");
-    const link = `https://t.me/${meta.bot}?start=c${meta.at.toString(36)}_${code}`;
+    const link = `https://t.me/${meta.bot}?start=${how}${meta.at.toString(36)}_${code}`;
     sent = true;
     haptic("success");
     if (inTelegram) { tg.openTelegramLink(link); tg.close(); } else location.href = link;
@@ -917,17 +987,76 @@ function browse() {
     requestAnimationFrame(step);
   }
 
+  async function fetchDeals() {
+    const base = location.pathname.replace(/[^/]*$/, "");
+    const r = await fetch(`${base}deals.json?t=${Date.now()}`, {cache: "no-store"});
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    return r.json();
+  }
+
+  // Deals not seen on this phone before are ✨ New (remembered between visits).
+  function markSeen(keys) {
+    let seen = [];
+    try { seen = JSON.parse(saved("seen") || "[]"); } catch (e) {}
+    const set = new Set(seen);
+    keys.forEach(k => set.add(k));
+    saved("seen", JSON.stringify([...set].slice(-4000)));
+    return seen.length ? new Set(seen) : null;      // null: first visit, nothing counts as new
+  }
+
+  function apply(j) {
+    all = j.d || []; meta = {at: j.at, bot: j.bot, sch: j.sch};
+    byKey.clear(); all.forEach(d => byKey.set(d.k, d));
+  }
+
+  // ↻ Refresh feed: a newer deals.json (the bot uploads one after every scan and after posting)
+  // shows a "↻ N new deals" pill; tapping it (or ↻ at the top) loads it, keeping your picks.
+  let pending = null, checking = false;
+  async function check(manual = false) {
+    if (checking || sent) return;
+    checking = true;
+    if (manual) $("refreshbtn").classList.add("spin");
+    try {
+      const j = await fetchDeals();
+      if (j.at > meta.at) {
+        pending = j;
+        if (manual) return loadPending();
+        const have = new Set(all.map(d => d.k)), n = (j.d || []).filter(d => !have.has(d.k)).length;
+        freshPill.textContent = n ? `↻ ${n} new deal${n > 1 ? "s" : ""} · tap to load` : "↻ Prices updated · tap to load";
+        freshPill.classList.add("show");
+      } else if (manual) { haptic("light"); toast(`Up to date · updated ${ago()}`); }
+    } catch (e) {
+      if (manual) toast("Couldn't refresh · check the connection");
+    } finally {
+      checking = false;
+      $("refreshbtn").classList.remove("spin");
+    }
+  }
+  function loadPending() {
+    if (!pending) return;
+    const before = new Set(all.map(d => d.k));
+    apply(pending); pending = null;
+    freshPill.classList.remove("show");
+    const fresh = all.filter(d => !before.has(d.k)).map(d => d.k);
+    fresh.forEach(k => NEWK.add(k));
+    markSeen(fresh);
+    const lost = picked.filter(k => !byKey.has(k)).length;
+    picked = picked.filter(k => byKey.has(k));
+    haptic("success");
+    toast(fresh.length ? `✨ ${fresh.length} new deal${fresh.length > 1 ? "s" : ""}` + (lost ? ` · ${lost} pick${lost > 1 ? "s" : ""} sold out` : "")
+                       : lost ? `${lost} pick${lost > 1 ? "s" : ""} sold out` : "Prices updated");
+    subline(); chips(); renderList(); updateMain();
+  }
+  freshPill.onclick = loadPending;
+
   async function start() {
     $("sub").textContent = "Loading deals…";
     $("list").innerHTML = skeleton(view.layout === "grid");
     setMain("Pick deals with +", false, null);
     try {
-      const base = location.pathname.replace(/[^/]*$/, "");
-      const r = await fetch(`${base}deals.json?t=${Date.now()}`, {cache: "no-store"});
-      if (!r.ok) throw new Error(`HTTP ${r.status}`);
-      const j = await r.json();
-      all = j.d || []; meta = {at: j.at, bot: j.bot};
-      all.forEach(d => byKey.set(d.k, d));
+      apply(await fetchDeals());
+      const seen = markSeen(all.map(d => d.k));
+      NEWK = new Set(seen ? all.filter(d => !seen.has(d.k)).map(d => d.k) : []);
     } catch (e) {
       $("sub").textContent = "Couldn't load";
       $("list").innerHTML = `<div class="empty"><div class="big">📡</div><b>Couldn't load the deals</b>Check the connection and try again.<br><button id="retry">Try again</button><br><small>${esc(e.message)}</small></div>`;
@@ -936,7 +1065,10 @@ function browse() {
       return;
     }
     countUp(); setInterval(() => subline(), 60000);
+    setInterval(() => document.visibilityState === "visible" && check(), POLL_SECS * 1000);
+    document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && check());
     chips(); renderList(); updateMain(); ready();
+    if (NEWK.size) toast(`✨ ${NEWK.size} new since your last visit`);
   }
 
   // ---------- events
@@ -950,6 +1082,7 @@ function browse() {
       return;
     }
     if (e.target.closest("#sortbtn")) return showSort();
+    if (e.target.closest("#refreshbtn")) return pending ? loadPending() : check(true);
     if (e.target.closest("#layoutbtn")) {
       view.layout = view.layout === "grid" ? "rows" : "grid"; saved("layout", view.layout);
       $("layoutbtn").innerHTML = view.layout === "grid" ? ICON.rows : ICON.grid;
