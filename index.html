@@ -42,10 +42,10 @@
     --accent: #7c75ff;
     --ink: #f2f2f4;
     --ink-text: #111114;
-    --glass: rgba(22,22,30,.62);
+    --glass: rgba(16,16,24,.52);
     --glass-strong: rgba(30,31,37,.96);
     --glass-border: rgba(255,255,255,.07);
-    --card: #18191e;
+    --card: rgba(18,18,28,.55);
     --line: rgba(255,255,255,.08);
     --soft: rgba(255,255,255,.06);
     --good: #22c55e;
@@ -59,25 +59,27 @@
   button { font: inherit; color: inherit; border: 0; background: none; padding: 0; cursor: pointer; }
   img { display: block; }
 
-  /* ============ the moving colour field: soft blurred shapes drift and turn slowly; a little grain ============ */
-  #aurora { position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
-  #aurora i { position: absolute; width: 70vmax; height: 70vmax; border-radius: 43% 57% 61% 39% / 44% 41% 59% 56%;
-    filter: blur(60px); opacity: var(--blob-op); will-change: transform; animation: drift 34s ease-in-out infinite alternate; }
-  #aurora i:nth-child(1) { background: var(--b1); left: -28vmax; top: -30vmax; }
-  #aurora i:nth-child(2) { background: var(--b2); right: -32vmax; top: 6vmax; animation-duration: 41s; animation-delay: -9s; }
-  #aurora i:nth-child(3) { background: var(--b3); left: -18vmax; bottom: -36vmax; animation-duration: 38s; animation-delay: -17s; }
-  #aurora i:nth-child(4) { background: var(--b4); right: -26vmax; bottom: -30vmax; width: 52vmax; height: 52vmax; animation-duration: 29s; animation-delay: -5s; }
-  @keyframes drift {
-    0%   { transform: translate(0, 0) rotate(0deg) scale(1); }
-    33%  { transform: translate(9vmax, 7vmax) rotate(70deg) scale(1.08); }
-    66%  { transform: translate(-5vmax, 12vmax) rotate(150deg) scale(.94); }
-    100% { transform: translate(6vmax, -4vmax) rotate(220deg) scale(1.04); }
-  }
-  #aurora::after { content: ""; position: absolute; inset: 0; opacity: var(--grain-op); mix-blend-mode: overlay;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); }
-  :root { --b1: #a5b4fc; --b2: #f0abfc; --b3: #93c5fd; --b4: #fdba74; --blob-op: .55; --grain-op: .35; }
-  .dark { --b1: #4338ca; --b2: #86198f; --b3: #1d4ed8; --b4: #9a3412; --blob-op: .38; --grain-op: .25; }
-  @media (prefers-reduced-motion: reduce) { #aurora i { animation: none; } }
+  /* ============ the moving background: dark premium glow (aurora) ============ */
+  #aurora { position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; background: #05050b; }
+  #aurora::after { content: ""; position: absolute; inset: 0; opacity: .22; mix-blend-mode: overlay; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); }
+  #aurora b { position: absolute; inset: 0; background: radial-gradient(120% 90% at 50% 40%, transparent 40%, rgba(0,0,0,.45)); }
+  @media (prefers-reduced-motion: reduce) { #aurora * { animation: none !important; } }
+
+  #aurora::before { content: ""; position: absolute; inset: 0; opacity: .7;
+    background-image: radial-gradient(1px 1px at 12% 18%, #fff, transparent), radial-gradient(1px 1px at 72% 8%, #fff, transparent),
+      radial-gradient(1.5px 1.5px at 40% 30%, #fff, transparent), radial-gradient(1px 1px at 88% 40%, #fff, transparent),
+      radial-gradient(1px 1px at 25% 60%, #fff, transparent), radial-gradient(1.5px 1.5px at 60% 72%, #fff, transparent),
+      radial-gradient(1px 1px at 8% 85%, #fff, transparent), radial-gradient(1px 1px at 92% 90%, #fff, transparent),
+      radial-gradient(1px 1px at 50% 50%, #fff, transparent), radial-gradient(1px 1px at 33% 92%, #fff, transparent);
+    animation: twinkle 4s ease-in-out infinite alternate; }
+  @keyframes twinkle { to { opacity: .3; } }
+  #aurora i { position: absolute; left: -20vw; width: 140vw; height: 70vh; border-radius: 50%; filter: blur(45px); mix-blend-mode: screen;
+    transform-origin: 50% 0; will-change: transform; animation: sway var(--d) ease-in-out infinite alternate; animation-delay: var(--dl); }
+  #aurora i:nth-child(1) { top: -18vh; --d: 14s; --dl: 0s; background: linear-gradient(180deg, transparent 5%, rgba(45,212,191,.75) 40%, rgba(34,211,238,.35) 65%, transparent); }
+  #aurora i:nth-child(2) { top: -5vh; --d: 18s; --dl: -6s; background: linear-gradient(180deg, transparent 10%, rgba(139,92,246,.8) 45%, rgba(99,102,241,.3) 70%, transparent); }
+  #aurora i:nth-child(3) { top: 18vh; --d: 22s; --dl: -11s; background: linear-gradient(180deg, transparent 10%, rgba(236,72,153,.55) 45%, transparent 80%); }
+  @keyframes sway { 0% { transform: skewX(-18deg) scaleY(.85) translateX(-8vw); } 50% { transform: skewX(10deg) scaleY(1.1) translateX(6vw); }
+    100% { transform: skewX(-6deg) scaleY(.95) translateX(12vw); } }
 
   /* ============ surfaces: frosted white (or graphite), hairline border, soft shadow ============ */
   .glass, header, #tray, .sheet .panel, #toast, .iconbtn, .search input, .spotinfo {
@@ -179,6 +181,7 @@
   .count button { color: var(--accent); font-weight: 700; font-size: 12.5px; }
 
   .card { position: relative; background: var(--card); border-radius: var(--radius); box-shadow: var(--shadow);
+    -webkit-backdrop-filter: blur(18px) saturate(150%); backdrop-filter: blur(18px) saturate(150%);
     border: 1px solid var(--glass-border); overflow: hidden; cursor: pointer;
     transition: transform .4s var(--spring), opacity .25s, box-shadow .3s;
     animation: rise .6s var(--ease) both; animation-delay: calc(var(--i, 0) * 40ms); }
@@ -389,7 +392,7 @@
 <body>
 <div id="intro"><div><div class="orb">🛍</div><h2>Deals</h2><p>Top picks from 5 stores, checked live</p>
   <div class="dots"><i style="background:#ff3f6c"></i><i style="background:#4a90c2"></i><i style="background:#9b51e0"></i><i style="background:#fc2779"></i><i style="background:#f0883e"></i></div></div></div>
-<div id="aurora"><i></i><i></i><i></i><i></i></div>
+<div id="aurora"><i></i><i></i><i></i><b></b></div>
 <header id="top"></header>
 <main id="list"></main>
 <div id="tray"></div>
@@ -412,10 +415,10 @@ const $ = id => document.getElementById(id);
 
 // Light / dark: Telegram's own setting inside Telegram, the phone's outside it.
 function applyScheme() {
-  const dark = inTelegram ? tg.colorScheme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
+  const dark = true;            // the dark premium look is used everywhere
   document.documentElement.classList.toggle("dark", dark);
   if (inTelegram) {
-    const bg = dark ? "#0b0b11" : "#f3f2f8";
+    const bg = "#05050b";
     try { tg.setHeaderColor(bg); tg.setBackgroundColor(bg); tg.setBottomBarColor && tg.setBottomBarColor(bg); } catch (e) {}
     try { tg.MainButton.setParams({color: dark ? "#7c75ff" : "#4f46e5", text_color: "#ffffff"}); } catch (e) {}
   }
