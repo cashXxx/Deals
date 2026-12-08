@@ -554,15 +554,22 @@ HEAD.addEventListener("click", e => {                   // the pill: a tap opens
   haptic && haptic("light");
   unfold();
 }, true);
-let lastY = 0;
+// The pill opens only after scrolling up for UNFOLD_AFTER_MS without a break (a pause of
+// UP_GAP_MS or any scroll down starts over), at the top of the list, or on a tap.
+const UNFOLD_AFTER_MS = 2500, UP_GAP_MS = 700;
+let lastY = 0, upSince = 0, lastUp = 0;
 window.addEventListener("scroll", () => {
-  const y = scrollY;
+  const y = scrollY, now = performance.now();
   HEAD.classList.toggle("scrolled", y > 4);
   const typing = document.activeElement && document.activeElement.id === "q";
-  if (y < 60 || typing) unfold();
-  else if (y > lastY + 8) fold();
-  else if (y < lastY - 14) unfold();
-  if (Math.abs(y - lastY) > 8) lastY = y;
+  if (y < 60 || typing) { unfold(); upSince = 0; }
+  else if (y > lastY + 8) { fold(); upSince = 0; }
+  else if (y < lastY - 2) {                      // scrolling up
+    if (!upSince || now - lastUp > UP_GAP_MS) upSince = now;
+    lastUp = now;
+    if (now - upSince >= UNFOLD_AFTER_MS) unfold();
+  }
+  if (Math.abs(y - lastY) > 2) lastY = y;
 }, {passive: true});
 
 const storeDot = st => `<i style="background:${STORE_COLOR[st] || "var(--hint)"}"></i>`;
