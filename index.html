@@ -758,7 +758,10 @@ const QUICK = [["new", "✨ New", d => NEWK.has(d.k)], ["fresh", "Hide posted", 
                ["s100", "🔥 Score 100", d => d.s >= 100], ["off70", "70%+ off", d => d.o >= 70],
                ["u500", "Under ₹500", d => d.p < 500], ["rated", "★ Top rated", d => d.r >= 4.2 && d.rc >= 100],
                ["hot", "Trending", d => d.h]];
-const SORTS = [["score", "Best deals", (a, b) => (b.s ?? 0) - (a.s ?? 0) || b.o - a.o],
+// "Best deals": deals new to this phone first, then the bot's own order (real saving vs the usual price,
+// lowest price ever, popularity; freshly found deals boosted, brands spread out, posted ones last).
+const SORTS = [["score", "Best deals", (a, b) => (NEWK.has(b.k) - NEWK.has(a.k)) || (!!a.ps - !!b.ps) || a._i - b._i],
+               ["save", "Biggest ₹ saving", (a, b) => (b.m - b.p) - (a.m - a.p)],
                ["off", "Biggest discount", (a, b) => b.o - a.o],
                ["low", "Price: low to high", (a, b) => a.p - b.p],
                ["high", "Price: high to low", (a, b) => b.p - a.p],
@@ -838,11 +841,11 @@ function browse() {
     </article>`;
   };
 
-  // ✨ Spotlight: today's very best (score 100, big discount, well rated), one per brand, swipeable.
+  // ✨ Spotlight: the bot's best deals (quality 55+, not yet posted), one per brand, swipeable.
   function spotlightDeals() {
     const brands = new Set(), out = [];
-    const best = all.filter(d => d.s >= 100 && d.i && d.o >= 50)
-      .sort((a, b) => (b.o + (b.r || 0) * 4 + Math.log10((b.rc || 0) + 1) * 3) - (a.o + (a.r || 0) * 4 + Math.log10((a.rc || 0) + 1) * 3));
+    const best = all.filter(d => d.i && !d.ps && (d.q ?? 0) >= 55)          // the bot's best, not yet posted
+      .sort((a, b) => (NEWK.has(b.k) - NEWK.has(a.k)) || a._i - b._i);
     for (const d of best) {
       if (brands.has(d.b)) continue;
       brands.add(d.b); out.push(d);
@@ -1069,7 +1072,7 @@ function browse() {
 
   function apply(j) {
     all = j.d || []; meta = {at: j.at, bot: j.bot, sch: j.sch};
-    byKey.clear(); all.forEach(d => byKey.set(d.k, d));
+    byKey.clear(); all.forEach((d, i) => { d._i = i; byKey.set(d.k, d); });
   }
 
   // ↻ Refresh feed: a newer deals.json (the bot uploads one after every scan and after posting)
